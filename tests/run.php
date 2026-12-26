@@ -8,6 +8,7 @@
 declare(strict_types=1);
 
 use App\Core\Autoloader;
+use App\Core\Database\Migrator;
 use App\Core\HttpException;
 
 if (PHP_SAPI !== 'cli') {
@@ -74,7 +75,10 @@ function assertHttpError(int $status, Closure $body): HttpException
     return $e;
 }
 
+require __DIR__ . '/support/database.php';
 require __DIR__ . '/support/helpers.php';
+
+(new Migrator(testDatabase(), dirname(__DIR__) . '/database/migrations'))->migrate();
 
 foreach (glob(__DIR__ . '/*Test.php') as $file) {
     echo basename($file) . "\n";

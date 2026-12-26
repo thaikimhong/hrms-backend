@@ -75,11 +75,12 @@ test('departments: a manager must be an existing user', function (): void {
 
     // Temporary storage only: no user is invented in the application.
     seedRoles($repositories);
-    $repositories->users()->create(['email' => 'manager@example.com', 'departmentId' => 1, 'roleId' => 2, 'status' => 'ACTIVE']);
-    // A new department has no members, so it cannot be created with a manager.
-    assertSame(422, $send('POST', '/api/v1/departments', ['name' => 'IT', 'managerId' => 1])->status);
     $send('POST', '/api/v1/departments', ['name' => 'IT']);
     $send('POST', '/api/v1/departments', ['name' => 'HR']);
+    $send('POST', '/api/v1/positions', ['name' => 'Clerk', 'departmentId' => 1]);
+    $repositories->users()->create(userFixture(['email' => 'manager@example.com', 'departmentId' => 1, 'roleId' => 2, 'status' => 'ACTIVE']));
+    // A new department has no members, so it cannot be created with a manager.
+    assertSame(422, $send('POST', '/api/v1/departments', ['name' => 'New', 'managerId' => 1])->status);
 
     assertSame(422, $send('PUT', '/api/v1/departments/2', ['name' => 'HR', 'managerId' => 1])->status);
     assertSame(1, $send('PUT', '/api/v1/departments/1', ['name' => 'IT', 'managerId' => 1])->body['data']['managerId']);
@@ -93,7 +94,16 @@ test('departments: positions or users block deletion, without cascading', functi
         [$send, $repositories] = api();
         $send('POST', '/api/v1/departments', ['name' => 'IT']);
         $send('POST', '/api/v1/departments', ['name' => 'HR']);
-        $repositories->$collection()->create(['departmentId' => 1]);
+        if ($collection === 'positions') {
+            $repositories->positions()->create(['name' => 'Clerk', 'description' => null, 'departmentId' => 1]);
+        } else {
+            // A user needs a position. One from a third department, so that only the
+            // user can be what blocks department 1.
+            seedRoles($repositories);
+            $send('POST', '/api/v1/departments', ['name' => 'Other']);
+            $send('POST', '/api/v1/positions', ['name' => 'Clerk', 'departmentId' => 3]);
+            $repositories->users()->create(userFixture(['departmentId' => 1]));
+        }
 
         $response = $send('DELETE', '/api/v1/departments/1');
         assertSame(409, $response->status);

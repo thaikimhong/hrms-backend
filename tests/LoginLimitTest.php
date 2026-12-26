@@ -30,7 +30,7 @@ function failLogins(Closure $send, int $times, string $email = 'admin@example.co
  */
 function throttle(int $max = 3, int $window = 100, int $lockout = 200): array
 {
-    $repositories = new Repositories(tempStorage());
+    $repositories = repositories(tempStorage());
     $time = (object) ['now' => 1000];
     $throttle = new LoginThrottle(
         $repositories->loginAttempts(),
@@ -155,17 +155,21 @@ test('login limit: simultaneous attempts cannot get past the limit', function ()
     $results = writeConcurrently($folder, 'throttle', writers: 8, times: 3);
 
     assertSame([5, 19], [substr_count($results, 'won'), substr_count($results, 'lost')]);
-    assertSame(5, (new Repositories($folder))->loginAttempts()->findAll()[0]['failures']);
+    assertSame(5, (repositories($folder))->loginAttempts()->findAll()[0]['failures']);
 });
 
-test('login limit: a damaged attempts file blocks sign-in instead of allowing it', function (): void {
+test('login limit: unreadable attempt storage blocks sign-in instead of allowing it', function (): void {
     [$send, $repositories] = secured();
     failLogins($send, 1);
-    $folder = (new ReflectionProperty($repositories, 'directory'))->getValue($repositories);
-    file_put_contents("$folder/login_attempts.json", '{broken');
+    $pdo = testDatabase()->pdo();
+    $pdo->exec('RENAME TABLE LoginAttempt TO LoginAttempt_unavailable');
 
-    assertSame(500, attemptLogin($send, 'admin@example.com', TEST_PASSWORD));
-    assertSame([], $repositories->sessions()->findAll());
+    try {
+        assertSame(500, attemptLogin($send, 'admin@example.com', TEST_PASSWORD));
+        assertSame([], $repositories->sessions()->findAll());
+    } finally {
+        $pdo->exec('RENAME TABLE LoginAttempt_unavailable TO LoginAttempt');
+    }
 });
 
 test('login limit: settings that would switch it off are refused', function (): void {

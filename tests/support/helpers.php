@@ -12,7 +12,8 @@ use App\Core\Router;
 use App\Modules\Repositories;
 use App\Modules\Role\RoleSeeder;
 
-function tempStorage(): string
+/** A new folder name, for JSON files and the race tests' signals. The database is left as it is. */
+function signalFolder(): string
 {
     static $folders = [];
 
@@ -31,9 +32,21 @@ function tempStorage(): string
     return $folders[] = dirname(__DIR__) . '/storage/test-' . bin2hex(random_bytes(6));
 }
 
+/** Fresh storage: an empty folder name and an empty test database. */
+function tempStorage(): string
+{
+    resetDatabase();
+
+    return signalFolder();
+}
+
 /** Runs several writer processes at once and waits for all of them. */
 function writeConcurrently(string $folder, string $mode, int $writers, int $times): string
 {
+    if (!is_dir($folder)) {
+        mkdir($folder, 0775, true);
+    }
+
     $start = "$folder/start";
     $processes = [];
 
@@ -71,7 +84,7 @@ require_once __DIR__ . '/ActingAs.php';
  */
 function api(bool $realAuthentication = false): array
 {
-    $repositories = new Repositories(tempStorage());
+    $repositories = repositories(tempStorage());
     $router = new Router();
     $authentication = $realAuthentication ? null : new ActingAs(new AuthenticatedUser(0, 'ADMIN', 0));
     (require dirname(__DIR__, 2) . '/routes/api.php')($router, $repositories, $authentication);
@@ -100,6 +113,10 @@ function api(bool $realAuthentication = false): array
 /** Runs both sides of a race and returns what each one reported. */
 function race(string $folder, string $first, string $second): array
 {
+    if (!is_dir($folder)) {
+        mkdir($folder, 0775, true);
+    }
+
     $processes = [];
     foreach ([['first', $first], ['second', $second]] as [$order, $action]) {
         $command = [PHP_BINARY, __DIR__ . '/integrity.php', $folder, $order, $action];
@@ -137,6 +154,43 @@ function userBody(array $changes = []): array
 function holidayBody(array $changes = []): array
 {
     return $changes + ['holidayGroupId' => 1, 'name' => 'Khmer New Year', 'fromDate' => '2027-04-14', 'toDate' => '2027-04-16'];
+}
+
+// The tables require every column. These fill in what a test does not care about,
+// so that the test states only the values that matter to it.
+
+function userFixture(array $fields): array
+{
+    static $n = 0;
+
+    return $fields + [
+        'name' => 'Fixture', 'email' => 'fixture' . ++$n . '@example.com', 'password' => 'not-a-hash', 'phone' => null,
+        'roleId' => 3, 'departmentId' => 1, 'positionId' => 1, 'baseSalary' => 1.0, 'hireDate' => '2026-01-01', 'status' => 'ACTIVE',
+    ];
+}
+
+function holidayFixture(array $fields): array
+{
+    return $fields + [
+        'holidayGroupId' => 1, 'name' => 'Fixture', 'fromDate' => '2027-01-01', 'toDate' => '2027-01-01', 'numberOfDays' => 1,
+        'description' => null, 'createdAt' => '2026-12-01T00:00:00+07:00', 'updatedAt' => '2026-12-01T00:00:00+07:00',
+    ];
+}
+
+function leaveTypeFixture(array $fields): array
+{
+    return $fields + [
+        'name' => 'Fixture', 'description' => null, 'isPaid' => true, 'requiresApproval' => true,
+        'createdAt' => '2026-12-01T00:00:00+07:00', 'updatedAt' => '2026-12-01T00:00:00+07:00',
+    ];
+}
+
+function leaveRequestFixture(array $fields): array
+{
+    return $fields + [
+        'userId' => 1, 'leaveTypeId' => 1, 'startDate' => '2027-05-03', 'endDate' => '2027-05-03', 'totalDays' => 1,
+        'reason' => 'Fixture', 'status' => 'PENDING', 'approveBy' => null, 'approveAt' => null,
+    ];
 }
 
 const TEST_PASSWORD = 'correct-horse-1';

@@ -8,7 +8,6 @@
 
 declare(strict_types=1);
 
-use App\Core\Autoloader;
 use App\Core\Storage\ConflictException;
 use App\Core\Validation\Rule;
 use App\Core\Validation\ValidationException;
@@ -19,21 +18,9 @@ use App\Modules\Position\Services\PositionService;
 use App\Modules\Repositories;
 use App\Modules\User\Services\UserService;
 
-if (PHP_SAPI !== 'cli') {
-    exit;
-}
+[, $database] = require __DIR__ . '/common.php';
 
-require dirname(__DIR__) . '/src/Core/Autoloader.php';
-Autoloader::register('App\\', dirname(__DIR__) . '/src');
-
-// Keeps the password out of any stack trace printed by an unexpected error.
-ini_set('zend.exception_ignore_args', '1');
-
-$config = require dirname(__DIR__) . '/config/app.php';
-date_default_timezone_set($config['timezone']);
-
-// A different folder may be given, for tests.
-$provisioner = AdminProvisionerFactory::create(new Repositories($argv[1] ?? $config['storage_path']));
+$provisioner = AdminProvisionerFactory::create(new Repositories($database));
 
 if ($provisioner->adminExists()) {
     fwrite(STDERR, "An administrator already exists. Nothing was changed.\n");

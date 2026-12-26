@@ -10,7 +10,16 @@ $number = static fn (string $key, int $default): int => (int) filter_var(Env::ge
 return [
     'name' => 'HRMS API',
     'timezone' => Env::get('APP_TIMEZONE', 'Asia/Phnom_Penh'),
+    // Logs and the old JSON data. The application's data is in MySQL.
     'storage_path' => dirname(__DIR__) . '/storage/data',
+    // No defaults for credentials: a missing one is reported, never guessed.
+    'database' => [
+        'host' => Env::get('DB_HOST'),
+        'port' => $number('DB_PORT', 3306),
+        'name' => Env::get('DB_NAME'),
+        'user' => Env::get('DB_USERNAME'),
+        'password' => Env::get('DB_PASSWORD'),
+    ],
     'login_limit' => [
         'maxAttempts' => $number('LOGIN_MAX_ATTEMPTS', 5),
         'windowSeconds' => $number('LOGIN_WINDOW_SECONDS', 900),

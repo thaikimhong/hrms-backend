@@ -29,6 +29,9 @@ final class UserService
     /** What a manager may see about the members of their department. */
     private const BASIC_FIELDS = ['id', 'name', 'email', 'phone', 'roleId', 'departmentId', 'positionId', 'status'];
 
+    /** The largest value the DECIMAL(15,2) column holds. */
+    private const MAX_SALARY = 9999999999999.99;
+
     public function __construct(
         private readonly RepositoryInterface $users,
         private readonly RepositoryInterface $roles,
@@ -302,7 +305,7 @@ final class UserService
             'roleId' => [Rule::required(), Rule::integer()],
             'departmentId' => [Rule::required(), Rule::integer()],
             'positionId' => [Rule::required(), Rule::integer()],
-            'baseSalary' => [Rule::required(), Rule::numeric(), Rule::min(0)],
+            'baseSalary' => [Rule::required(), Rule::numeric(), Rule::min(0), Rule::max(self::MAX_SALARY)],
             'hireDate' => [Rule::required(), Rule::date()],
             'status' => [Rule::required(), Rule::in(self::STATUSES)],
             'password' => [Rule::required(), Rule::password()],

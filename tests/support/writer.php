@@ -13,7 +13,6 @@ use App\Modules\Auth\Services\LoginThrottle;
 use App\Modules\Holiday\Services\HolidayService;
 use App\Modules\LeaveRequest\Services\LeaveRequestService;
 use App\Modules\LeaveType\Services\LeaveTypeService;
-use App\Modules\Repositories;
 
 if (PHP_SAPI !== 'cli') {
     exit;
@@ -21,6 +20,7 @@ if (PHP_SAPI !== 'cli') {
 
 require dirname(__DIR__, 2) . '/src/Core/Autoloader.php';
 Autoloader::register('App\\', dirname(__DIR__, 2) . '/src');
+require __DIR__ . '/database.php';
 
 [, $directory, $startFile, $mode, $writer, $times] = $argv;
 $repository = new JsonRepository('items', $directory, unique: ['email']);
@@ -38,7 +38,7 @@ for ($i = 1; $i <= (int) $times; $i++) {
         // Each writer changes its own field of the same record.
         $repository->update(1, ["field$writer" => $i]);
     } elseif ($mode === 'throttle') {
-        $repositories = new Repositories($directory);
+        $repositories = repositories();
         try {
             (new LoginThrottle($repositories->loginAttempts(), $repositories->integrityLock()))
                 ->attempt('a@example.com', '192.0.2.1');
@@ -47,7 +47,7 @@ for ($i = 1; $i <= (int) $times; $i++) {
             echo 'lost ';
         }
     } elseif (in_array($mode, ['holiday', 'leave-type', 'holiday-move', 'leave-request'], true)) {
-        $repositories = new Repositories($directory);
+        $repositories = repositories();
         $holidays = new HolidayService($repositories->holidays(), $repositories->holidayGroups(), $repositories->integrityLock());
         $holiday = static fn (string $name, string $from, string $to): array =>
             ['holidayGroupId' => 1, 'name' => $name, 'fromDate' => $from, 'toDate' => $to];

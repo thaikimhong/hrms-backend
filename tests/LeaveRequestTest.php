@@ -25,14 +25,14 @@ function leaveBody(array $changes = []): array
 function leaveApi(): array
 {
     [$send, $repositories] = secured();
-    $repositories->leaveTypes()->create(['name' => 'Annual', 'description' => null, 'isPaid' => true, 'requiresApproval' => true]);
+    $repositories->leaveTypes()->create(leaveTypeFixture(['name' => 'Annual', 'description' => null, 'isPaid' => true, 'requiresApproval' => true]));
 
     $hash = $repositories->users()->findById(1)['password'];
-    $repositories->users()->create([
+    $repositories->users()->create(userFixture([
         'name' => 'Hrmanager', 'email' => 'hrmanager@example.com', 'password' => $hash, 'phone' => null,
         'roleId' => 2, 'departmentId' => 2, 'positionId' => 2,
         'baseSalary' => 1000.0, 'hireDate' => '2026-01-01', 'status' => 'ACTIVE',
-    ]);
+    ]));
     $repositories->departments()->update(2, ['managerId' => 5]);
 
     $tokens = [];
@@ -108,7 +108,8 @@ test('leave requests: the stored total uses holidays from every group', function
 
 test('leave requests: invalid input is 422 and nothing is saved', function (): void {
     [$send, $repositories, $token] = leaveApi();
-    $repositories->holidays()->create(['fromDate' => '2027-06-07', 'toDate' => '2027-06-08']);
+    $repositories->holidayGroups()->create(['name' => 'Public', 'year' => 2027, 'description' => null]);
+    $repositories->holidays()->create(holidayFixture(['fromDate' => '2027-06-07', 'toDate' => '2027-06-08']));
     $cases = [
         [[], ['leaveTypeId', 'startDate', 'endDate', 'reason']],
         [leaveBody(['leaveTypeId' => 99]), ['leaveTypeId']],
@@ -313,11 +314,12 @@ test('leave requests: the leave type and users they refer to cannot be deleted',
 function leaveRaceFolder(): array
 {
     $folder = tempStorage();
-    $repositories = new Repositories($folder);
+    $repositories = repositories($folder);
     seedRoles($repositories);
     $repositories->departments()->create(['name' => 'IT', 'managerId' => null]);
-    $repositories->users()->create(['name' => 'A', 'email' => 'a@example.com', 'roleId' => 3, 'departmentId' => 1, 'status' => 'ACTIVE']);
-    $repositories->leaveTypes()->create(['name' => 'Annual']);
+    $repositories->positions()->create(['name' => 'Developer', 'description' => null, 'departmentId' => 1]);
+    $repositories->users()->create(userFixture(['name' => 'A', 'email' => 'a@example.com', 'roleId' => 3, 'departmentId' => 1, 'status' => 'ACTIVE']));
+    $repositories->leaveTypes()->create(leaveTypeFixture(['name' => 'Annual']));
 
     return [$folder, $repositories];
 }
@@ -348,7 +350,8 @@ test('race: a user cannot be deleted while requesting leave', function (): void 
 test('race: of an approval, a rejection and a cancellation only the first counts', function (): void {
     foreach ([['approve-leave', 'reject-leave', 'APPROVED'], ['cancel-leave', 'approve-leave', 'CANCELLED']] as [$first, $second, $status]) {
         [$folder, $repositories] = leaveRaceFolder();
-        $repositories->leaveRequests()->create(['userId' => 1, 'leaveTypeId' => 1, 'status' => 'PENDING']);
+        $repositories->users()->create(userFixture(['roleId' => 1])); // user 2 decides
+        $repositories->leaveRequests()->create(leaveRequestFixture(['userId' => 1, 'leaveTypeId' => 1, 'status' => 'PENDING']));
 
         assertSame(["$first:ok", "$second:ConflictException"], race($folder, $first, $second));
         assertSame($status, $repositories->leaveRequests()->findById(1)['status']);

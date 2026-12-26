@@ -16,7 +16,7 @@ function openApi(): array
 
 test('OpenAPI: documents exactly the registered routes', function (): void {
     $router = new Router();
-    (require dirname(__DIR__) . '/routes/api.php')($router, new Repositories(tempStorage()));
+    (require dirname(__DIR__) . '/routes/api.php')($router, repositories(tempStorage()));
 
     $documented = [];
     foreach (openApi()['paths'] as $path => $operations) {
@@ -72,7 +72,7 @@ test('OpenAPI: Apache serves the docs page and the description', function (): vo
 test('OpenAPI: documents 403 exactly where an EMPLOYEE is refused', function (): void {
     $router = new Router();
     $employee = new ActingAs(new AuthenticatedUser(99, 'EMPLOYEE', 0));
-    (require dirname(__DIR__) . '/routes/api.php')($router, new Repositories(tempStorage()), $employee);
+    (require dirname(__DIR__) . '/routes/api.php')($router, repositories(tempStorage()), $employee);
 
     foreach (openApi()['paths'] as $path => $operations) {
         foreach ($operations as $method => $operation) {

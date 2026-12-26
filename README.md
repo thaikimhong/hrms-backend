@@ -2,14 +2,14 @@
 
 A backend-only REST API written in plain PHP 8.3, with no framework and no Composer packages. Its structure is inspired by ExpressJS and NestJS, and it exists partly to learn how a backend works internally.
 
-All responses are JSON. Data is stored in JSON files for now; MySQL is planned. The frontend is a separate project.
+All responses are JSON. Data is stored in MySQL 8.4. The frontend is a separate project.
 
 ## Status
 
 | Feature | State |
 |---|---|
 | Routing, middleware, validation, error handling | Done |
-| JSON storage with locking and unique constraints | Done |
+| MySQL storage, migrations and seeders | Done |
 | Departments, positions, users and roles | Done |
 | Authentication and role-based access | Done |
 | Swagger UI / OpenAPI | Done |
@@ -17,7 +17,6 @@ All responses are JSON. Data is stored in JSON files for now; MySQL is planned. 
 | Leave requests (request, approve, reject, cancel) | Done |
 | Login rate limiting, last-administrator protection | Done |
 | CORS | Not started |
-| MySQL storage | Not started |
 
 This is a development project. Do not expose it to an untrusted network: it serves plain HTTP. See [Security](#security).
 
@@ -25,36 +24,36 @@ This is a development project. Do not expose it to an untrusted network: it serv
 
 - Docker with Docker Compose
 
-The Docker files are **not part of this repository**. The project expects to sit inside the `www/` folder of a PHP + Apache environment:
+The project has its own `Dockerfile` and `docker-compose.yml` (compose project `hrms`):
 
-```
-php-apache/
-├── docker-compose.yml
-├── Dockerfile                         php:8.3-apache
-└── www/                               mounted to /var/www/html
-    └── human-resource-management-system/
-```
+| Service | What | Address on the host |
+|---|---|---|
+| `web` | PHP 8.3 + Apache with `pdo_mysql` | http://localhost:8090 |
+| `hrms-db` | MySQL 8.4, data in the volume `hrms_db_data` | `127.0.0.1:3307` |
 
-Apache must allow `.htaccess` overrides, and the app is published on port 8081. `mod_rewrite` is not needed.
-
-The folder name matters: `public/.htaccess` contains the URL path `/human-resource-management-system/public/`. Change it if you rename or move the project.
+The folder name matters: `public/.htaccess` and `docker-compose.yml` contain it. Change both if you rename the project. `mod_rewrite` is not needed.
 
 ## Getting started
 
-Run these from the `php-apache/` folder. PowerShell, Command Prompt, Linux and macOS run them as written. **In Git Bash, run `export MSYS_NO_PATHCONV=1` first**, or it rewrites `/var/www/...` into a Windows path and PHP answers `Could not open input file`.
+Run these from the project folder. PowerShell, Command Prompt, Linux and macOS run them as written. **In Git Bash, run `export MSYS_NO_PATHCONV=1` first**, or it rewrites `/var/www/...` into a Windows path and PHP answers `Could not open input file`.
+
+First copy `.env.example` to `.env` and set `DB_USERNAME`, `DB_PASSWORD` and `DB_ROOT_PASSWORD`. MySQL reads them only when its volume is first created, so choose them before the first start.
 
 ```bash
-# 1. Start the containers
+# 1. Start the containers (waits for MySQL)
 docker compose up -d --build
 
-# 2. Create the roles ADMIN, MANAGER and EMPLOYEE (safe to repeat)
+# 2. Create the tables
+docker compose exec -u www-data web php /var/www/html/human-resource-management-system/bin/migrate.php
+
+# 3. Create the roles and the default leave types (safe to repeat)
 docker compose exec -u www-data web php /var/www/html/human-resource-management-system/bin/seed.php
 
-# 3. Create the first administrator
+# 4. Create the first administrator
 docker compose exec -u www-data web php /var/www/html/human-resource-management-system/bin/create-admin.php
 ```
 
-**Step 3** asks for these values. There are no defaults, and there is no way to register an administrator over HTTP.
+**Step 4** asks for these values. There are no defaults, and there is no way to register an administrator over HTTP.
 
 | Question | Rule |
 |---|---|
@@ -67,10 +66,10 @@ docker compose exec -u www-data web php /var/www/html/human-resource-management-
 
 A rejected answer is asked again. The command only adds records, and it refuses to run while an ACTIVE administrator exists.
 
-**Step 4: sign in and verify.** Either use the [API docs page](#api-docs-swagger), or run this in PowerShell (it asks for your email as the user name, so the password stays out of your history):
+**Step 5: sign in and verify.** Either use the [API docs page](#api-docs-swagger), or run this in PowerShell (it asks for your email as the user name, so the password stays out of your history):
 
 ```powershell
-$base = "http://localhost:8081/human-resource-management-system/public"
+$base = "http://localhost:8090/human-resource-management-system/public"
 $c = Get-Credential
 $body = @{ email = $c.UserName; password = $c.GetNetworkCredential().Password } | ConvertTo-Json
 $login = Invoke-RestMethod "$base/api/v1/auth/login" -Method Post -ContentType "application/json" -Body $body
@@ -79,21 +78,32 @@ $login = Invoke-RestMethod "$base/api/v1/auth/login" -Method Post -ContentType "
 
 You are set up when the last command prints your profile with `role : ADMIN`.
 
-`www-data` must be able to write to `storage/`. On a Linux host you may need to change the folder's ownership or permissions.
+`www-data` must be able to write to `storage/logs`. On a Linux host you may need to change the folder's ownership or permissions.
 
-### Upgrading holidays from Phase 11
+## Database
 
-Holidays saved with a single `date` must be converted once. Run this from `php-apache/`:
+`bin/migrate.php` applies the files in `database/migrations/` in order and records them in the `migrations` table.
 
-```bash
-docker compose exec -u www-data web php /var/www/html/human-resource-management-system/bin/migrate-holidays.php
-```
+| Command (after `docker compose exec -u www-data web php /var/www/html/human-resource-management-system/`) | Effect |
+|---|---|
+| `bin/migrate.php` | apply what is pending |
+| `bin/migrate.php --status` | list applied and pending migrations |
+| `bin/migrate.php --rollback` | undo the last run; refused if it would delete records |
+| `bin/migrate.php --rollback --force` | undo it anyway. **The records are lost.** |
+| `bin/seed.php` | roles and default leave types (Annual, Sick, Unpaid) |
+| `bin/seed.php --demo` | also sample departments, positions, a 2027 holiday group and holidays; no users |
 
-It backs up `holidays.json`, keeps every id and value, and puts each holiday in a "Holidays <year>" group. Running it again changes nothing.
+Migrating never drops or changes a table it did not create: it stops instead. To change the schema, add a new migration; never edit an applied one. MySQL commits each schema statement at once, so keep one change per migration.
+
+The tables are those of the ERD (`Role`, `User`, `Department`, `Position`, `HolidayGroup`, `Holiday`, `LeaveType`, `LeaveRequest`), with InnoDB and `utf8mb4_0900_as_ci` (letter case is ignored, accents are not). The application adds `Session`, `LoginAttempt` and `IntegrityLock`, plus `createdAt`/`updatedAt` on holidays and leave types.
+
+To browse the data, connect a client to `127.0.0.1:3307`, database `hrms`. `docker compose down` keeps the data; `docker compose down -v` deletes it.
+
+Data kept in `storage/data/*.json` by earlier versions is not imported.
 
 ### Configuration
 
-No configuration is required. To override a default, copy `.env.example` to `.env`.
+The database variables above are required. The rest have defaults and can be set in `.env`.
 
 | Variable | Default |
 |---|---|
@@ -102,9 +112,11 @@ No configuration is required. To override a default, copy `.env.example` to `.en
 | `LOGIN_WINDOW_SECONDS` | `900` |
 | `LOGIN_LOCKOUT_SECONDS` | `900` |
 
+Changing the timezone later changes the offset shown for stored times, not the stored values, so it shifts what they mean. Choose it before storing data.
+
 ## API docs (Swagger)
 
-Open http://localhost:8081/human-resource-management-system/public/docs.html
+Open http://localhost:8090/human-resource-management-system/public/docs.html
 
 1. Open **Sign in**, press **Try it out**, enter your email and password, then **Execute**.
 2. Copy `data.token`, press **Authorize** and paste it.
@@ -119,7 +131,7 @@ Sign in to get a token, then send it with every other request. Tokens last 24 ho
 The examples use Bash (Git Bash on Windows).
 
 ```bash
-BASE=http://localhost:8081/human-resource-management-system/public
+BASE=http://localhost:8090/human-resource-management-system/public
 
 curl -X POST $BASE/api/v1/auth/login \
   -H "Content-Type: application/json" \
@@ -317,7 +329,7 @@ Error:
 
 ## Security
 
-**Login limit.** After 5 failed attempts within 15 minutes for one email from one IP address, sign-in answers 429 for 15 minutes. Counts are kept in `storage/data/login_attempts.json`, keyed by a hash. To lift a lockout early, delete that file; this resets everyone's count.
+**Login limit.** After 5 failed attempts within 15 minutes for one email from one IP address, sign-in answers 429 for 15 minutes. Counts are kept in the `LoginAttempt` table, keyed by a hash. To lift a lockout early, delete its rows; this resets everyone's count.
 
 The address is the connecting one (`REMOTE_ADDR`); `X-Forwarded-For` is ignored. Under Docker Desktop every client on the host arrives as the same gateway address, so there the limit works per email, and anyone who knows an email can lock that account for 15 minutes.
 
@@ -331,7 +343,7 @@ The address is the connecting one (`REMOTE_ADDR`); `X-Forwarded-For` is ignored.
 
 **CORS** is not configured, so a browser page on another origin cannot read this API. Once the frontend's origin is known: allow that exact origin (never `*`), the methods `GET, POST, PUT, DELETE`, the headers `Authorization` and `Content-Type`, expose `Retry-After`, and answer `OPTIONS` preflight requests without authentication. No cookies are used, so credentials need not be allowed. A frontend served from the same origin needs none of this.
 
-**Asynchronous processing** is not used. PHP has no `async`/`await`, and each request here runs on its own Apache process, doing short local file reads and writes. It becomes worth considering when a request has to wait on something slow or remote: several external APIs at once (`curl_multi` is enough), or email and report generation (a queue with a separate worker process).
+**Asynchronous processing** is not used. PHP has no `async`/`await`, and each request here runs on its own Apache process, doing short database queries. It becomes worth considering when a request has to wait on something slow or remote: several external APIs at once (`curl_multi` is enough), or email and report generation (a queue with a separate worker process).
 
 ## Project structure
 
@@ -344,11 +356,14 @@ routes/        route table (api.php)
 src/Core/      router, request, responses, validation, storage
 src/Middleware/ authentication and authorization
 src/Modules/   one folder per feature (controllers and services)
-storage/       JSON data and logs (not committed, not web-accessible)
+database/      migrations and the test database script
+storage/       logs (not committed, not web-accessible)
 tests/         test runner and tests
 ```
 
-A request goes through `public/index.php`, the router, the middleware, a controller, a service and a repository. Controllers only translate HTTP. Business rules live in services, and services use `RepositoryInterface`, so storage can move to MySQL without rewriting them.
+A request goes through `public/index.php`, the router, the middleware, a controller, a service and a repository. Controllers only translate HTTP. Business rules live in services, and services use `RepositoryInterface`, which is why storage moved from JSON files to MySQL without rewriting them.
+
+A write that depends on a check (no overlap, last administrator, record still referenced) runs in one transaction that first locks the single `IntegrityLock` row. Such writes happen one at a time, and a failure rolls all of it back.
 
 ## Tests
 
@@ -356,7 +371,7 @@ A request goes through `public/index.php`, the router, the middleware, a control
 docker compose exec web php /var/www/html/human-resource-management-system/tests/run.php
 ```
 
-The tests use a small built-in runner. The containers must be running, because some tests call Apache. A full run takes about 90 seconds.
+The tests use a small built-in runner. They run on a second database, `hrms_test`, which is **emptied** before each test; a database whose name does not end in `_test` is never emptied. It is created together with the volume. The containers must be running, because some tests call Apache, and `hrms` must be migrated. A full run takes about two minutes.
 
 ## Troubleshooting
 

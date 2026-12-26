@@ -121,7 +121,7 @@ test('holiday groups: every role can read, only an ADMIN can write', function ()
 function holidayRaceFolder(): array
 {
     $folder = tempStorage();
-    $repositories = new App\Modules\Repositories($folder);
+    $repositories = repositories($folder);
     $repositories->holidayGroups()->create(['name' => 'Public', 'year' => 2027, 'description' => null]);
 
     return [$folder, $repositories];

@@ -129,5 +129,5 @@ test('leave types: concurrent creates of the same name in any case: exactly one 
     $printed = writeConcurrently($folder, 'leave-type', 6, 5);
 
     assertSame([5, 25], [substr_count($printed, 'won'), substr_count($printed, 'lost')]);
-    assertSame(5, count((new App\Modules\Repositories($folder))->leaveTypes()->findAll()));
+    assertSame(5, count((repositories($folder))->leaveTypes()->findAll()));
 });

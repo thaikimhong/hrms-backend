@@ -92,7 +92,8 @@ test('positions: names are unique within a department only', function (): void {
 test('positions: users block deleting and moving', function (): void {
     [$send, $repositories] = positionApi();
     $send('POST', '/api/v1/positions', ['name' => 'Clerk', 'departmentId' => 1]);
-    $repositories->users()->create(['positionId' => 1, 'departmentId' => 1]);
+    seedRoles($repositories);
+    $repositories->users()->create(userFixture(['positionId' => 1, 'departmentId' => 1]));
 
     assertSame(409, $send('DELETE', '/api/v1/positions/1')->status);
     assertSame(409, $send('PUT', '/api/v1/positions/1', ['name' => 'Clerk', 'departmentId' => 2])->status);
@@ -125,7 +126,7 @@ test('integrity lock returns results, allows nesting and is released after an ex
 test('race: a position created during a department delete is refused', function (): void {
     [$send, $repositories] = api();
     $send('POST', '/api/v1/departments', ['name' => 'IT']);
-    $folder = (new ReflectionProperty($repositories, 'directory'))->getValue($repositories);
+    $folder = signalFolder();
 
     assertSame(['delete-department:ok', 'create-position:ValidationException'], race($folder, 'delete-department', 'create-position'));
     assertSame([], $repositories->positions()->findAll());
@@ -134,7 +135,7 @@ test('race: a position created during a department delete is refused', function 
 test('race: a department delete during a position create is refused', function (): void {
     [$send, $repositories] = api();
     $send('POST', '/api/v1/departments', ['name' => 'IT']);
-    $folder = (new ReflectionProperty($repositories, 'directory'))->getValue($repositories);
+    $folder = signalFolder();
 
     assertSame(['create-position:ok', 'delete-department:ConflictException'], race($folder, 'create-position', 'delete-department'));
     assertSame(1, count($repositories->departments()->findAll()));
@@ -143,7 +144,7 @@ test('race: a department delete during a position create is refused', function (
 test('race: a department delete during a position move is refused', function (): void {
     [$send, $repositories] = positionApi();
     $send('POST', '/api/v1/positions', ['name' => 'Clerk', 'departmentId' => 2]);
-    $folder = (new ReflectionProperty($repositories, 'directory'))->getValue($repositories);
+    $folder = signalFolder();
 
     assertSame(['move-position:ok', 'delete-department:ConflictException'], race($folder, 'move-position', 'delete-department'));
     assertSame(1, $repositories->positions()->findById(1)['departmentId']);

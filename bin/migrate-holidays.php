@@ -9,8 +9,9 @@ declare(strict_types=1);
 
 use App\Core\Autoloader;
 use App\Core\Env;
+use App\Core\Storage\FileIntegrityLock;
+use App\Core\Storage\JsonRepository;
 use App\Modules\Holiday\HolidayMigrator;
-use App\Modules\Repositories;
 
 if (PHP_SAPI !== 'cli') {
     exit;
@@ -25,10 +26,10 @@ Env::load(BASE_PATH . '/.env');
 $config = require BASE_PATH . '/config/app.php';
 date_default_timezone_set($config['timezone']);
 
-$repositories = new Repositories($config['storage_path']);
+$holidays = new JsonRepository('holidays', $config['storage_path']);
 
 // Otherwise a second run would write a backup of already converted data.
-$old = array_filter($repositories->holidays()->findAll(), static fn (array $h): bool => array_key_exists('date', $h));
+$old = array_filter($holidays->findAll(), static fn (array $h): bool => array_key_exists('date', $h));
 if ($old === []) {
     echo "Nothing to convert.\n";
     exit;
@@ -46,9 +47,9 @@ if (is_file($file)) {
 }
 
 $count = (new HolidayMigrator(
-    $repositories->holidays(),
-    $repositories->holidayGroups(),
-    $repositories->integrityLock(),
+    $holidays,
+    new JsonRepository('holiday_groups', $config['storage_path'], unique: [['name', 'year']]),
+    new FileIntegrityLock($config['storage_path']),
 ))->run();
 
 echo "Converted $count holiday(s).\n";

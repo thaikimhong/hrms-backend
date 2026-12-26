@@ -17,7 +17,6 @@ use App\Modules\HolidayGroup\Services\HolidayGroupService;
 use App\Modules\Position\Services\PositionService;
 use App\Modules\LeaveRequest\Services\LeaveRequestService;
 use App\Modules\LeaveType\Services\LeaveTypeService;
-use App\Modules\Repositories;
 use App\Modules\User\Services\UserService;
 
 if (PHP_SAPI !== 'cli') {
@@ -26,10 +25,11 @@ if (PHP_SAPI !== 'cli') {
 
 require dirname(__DIR__, 2) . '/src/Core/Autoloader.php';
 Autoloader::register('App\\', dirname(__DIR__, 2) . '/src');
+require __DIR__ . '/database.php';
 require __DIR__ . '/PausingRepository.php';
 
 [, $directory, $order, $action] = $argv;
-$repositories = new Repositories($directory);
+$repositories = repositories();
 $signal = "$directory/paused";
 
 $store = [
@@ -106,7 +106,8 @@ $leaveRequests = new LeaveRequestService(
     $store['leaveRequests'], $store['users'], $store['departments'], $store['leaveTypes'], $store['holidays'], $lock,
 );
 $requester = new AuthenticatedUser(1, 'EMPLOYEE', 0);
-$decider = new AuthenticatedUser(99, 'ADMIN', 0);
+// approveBy is a foreign key, so whoever decides must be a stored user.
+$decider = new AuthenticatedUser(2, 'ADMIN', 0);
 
 $changeAdmin = static function (string $what, int $id) use ($users, $user): void {
     $changes = $what === 'demote' ? ['roleId' => 3] : ['roleId' => 1, 'status' => 'TERMINATED'];

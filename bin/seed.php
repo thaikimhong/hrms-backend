@@ -2,29 +2,36 @@
 
 /**
  * Creates the data the application needs. Safe to run again.
- * Run: docker compose exec -u www-data web php /var/www/html/human-resource-management-system/bin/seed.php
+ * Usage: php bin/seed.php [--demo]     --demo also adds sample departments and holidays
  */
 
 declare(strict_types=1);
 
-use App\Core\Autoloader;
 use App\Modules\Auth\AdminProvisionerFactory;
+use App\Modules\DemoData;
+use App\Modules\LeaveType\DefaultLeaveTypes;
+use App\Modules\LeaveType\Services\LeaveTypeService;
 use App\Modules\Repositories;
 use App\Modules\Role\RoleSeeder;
 
-if (PHP_SAPI !== 'cli') {
-    exit;
+[, $database] = require __DIR__ . '/common.php';
+
+$repositories = new Repositories($database);
+$lock = $repositories->integrityLock();
+
+$roles = (new RoleSeeder($repositories->roles(), $lock))->seed();
+echo $roles === [] ? "Roles already exist.\n" : 'Created roles: ' . implode(', ', $roles) . "\n";
+
+$types = (new DefaultLeaveTypes(
+    new LeaveTypeService($repositories->leaveTypes(), $lock, $repositories->leaveRequests()),
+    $repositories->leaveTypes(),
+    $lock,
+))->seed();
+echo $types === [] ? "Leave types already exist.\n" : 'Created leave types: ' . implode(', ', $types) . "\n";
+
+if (in_array('--demo', $argv, true)) {
+    echo 'Demo records created: ' . (new DemoData($repositories))->seed() . "\n";
 }
-
-require dirname(__DIR__) . '/src/Core/Autoloader.php';
-Autoloader::register('App\\', dirname(__DIR__) . '/src');
-
-$config = require dirname(__DIR__) . '/config/app.php';
-// A different folder may be given, for tests.
-$repositories = new Repositories($argv[1] ?? $config['storage_path']);
-$created = (new RoleSeeder($repositories->roles(), $repositories->integrityLock()))->seed();
-
-echo $created === [] ? "Roles already exist.\n" : 'Created roles: ' . implode(', ', $created) . "\n";
 
 if (!AdminProvisionerFactory::create($repositories)->adminExists()) {
     echo "There is no administrator yet. Next, run bin/create-admin.php.\n";

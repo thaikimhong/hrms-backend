@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Autoloader;
+use App\Core\Database\Database;
 use App\Core\Env;
 use App\Core\ErrorHandler;
 use App\Core\Router;
@@ -22,6 +23,6 @@ $config = require BASE_PATH . '/config/app.php';
 date_default_timezone_set($config['timezone']);
 
 $router = new Router();
-(require BASE_PATH . '/routes/api.php')($router, new Repositories($config['storage_path']), loginLimit: $config['login_limit']);
+(require BASE_PATH . '/routes/api.php')($router, new Repositories(new Database($config['database'])), loginLimit: $config['login_limit']);
 
 return $router;

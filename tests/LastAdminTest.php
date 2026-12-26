@@ -71,15 +71,15 @@ test('race: two admins cannot remove each other at the same moment', function ()
     foreach (['demote', 'terminate', 'delete'] as $first) {
         foreach (['demote', 'terminate', 'delete'] as $second) {
             $folder = tempStorage();
-            $repositories = new Repositories($folder);
+            $repositories = repositories($folder);
             seedRoles($repositories);
             $repositories->departments()->create(['name' => 'IT', 'managerId' => null]);
             $repositories->positions()->create(['name' => 'Developer', 'description' => null, 'departmentId' => 1]);
             foreach (['one', 'two'] as $name) {
-                $repositories->users()->create([
+                $repositories->users()->create(userFixture([
                     'email' => "$name@example.com", 'roleId' => 1, 'status' => 'ACTIVE',
                     'departmentId' => 1, 'positionId' => 1,
-                ]);
+                ]));
             }
 
             assertSame(

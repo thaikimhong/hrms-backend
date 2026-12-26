@@ -224,7 +224,7 @@ test('users: the error log does not record arguments such as passwords', functio
 function userRace(): array
 {
     [$send, $repositories] = userApi();
-    $folder = (new ReflectionProperty($repositories, 'directory'))->getValue($repositories);
+    $folder = signalFolder();
 
     return [$send, $repositories, $folder];
 }
@@ -331,4 +331,14 @@ test('race: a manager assigned during a termination or demotion is refused', fun
         assertSame(["$change:ok", 'assign-manager:ValidationException'], race($folder, $change, 'assign-manager'));
         assertNoBrokenReferences($repositories);
     }
+});
+
+test('users: a salary too large for its column is a validation error, not a server error', function (): void {
+    [$send] = userApi();
+
+    $refused = $send('POST', '/api/v1/users', userBody(['baseSalary' => 1e13]));
+    assertSame(422, $refused->status);
+    assertSame(['baseSalary'], array_keys($refused->body['error']['fields']));
+    assertSame(201, $send('POST', '/api/v1/users', userBody(['baseSalary' => 9999999999999.99]))->status);
+    assertSame(9999999999999.99, $send('GET', '/api/v1/users/1')->body['data']['baseSalary']);
 });
