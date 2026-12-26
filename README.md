@@ -13,7 +13,7 @@ All responses are JSON. Data is stored in JSON files for now; MySQL is planned. 
 | Departments, positions, users and roles | Done |
 | Authentication and role-based access | Done |
 | Swagger UI / OpenAPI | Done |
-| Holidays and leave types | Done |
+| Holiday groups, holidays and leave types | Done |
 | Leave requests | Not started |
 | Login rate limiting, last-administrator protection | Done |
 | CORS | Not started |
@@ -81,6 +81,16 @@ You are set up when the last command prints your profile with `role : ADMIN`.
 
 `www-data` must be able to write to `storage/`. On a Linux host you may need to change the folder's ownership or permissions.
 
+### Upgrading holidays from Phase 11
+
+Holidays saved with a single `date` must be converted once. Run this from `php-apache/`:
+
+```bash
+docker compose exec -u www-data web php /var/www/html/human-resource-management-system/bin/migrate-holidays.php
+```
+
+It backs up `holidays.json`, keeps every id and value, and puts each holiday in a "Holidays <year>" group. Running it again changes nothing.
+
 ### Configuration
 
 No configuration is required. To override a default, copy `.env.example` to `.env`.
@@ -140,6 +150,8 @@ Paths are relative to the base URL above. Every endpoint is under `/api/v1`; pat
 | POST, PUT, DELETE | `/api/v1/departments[/{id}]` | ADMIN |
 | GET | `/api/v1/positions`, `/api/v1/positions/{id}` | signed in |
 | POST, PUT, DELETE | `/api/v1/positions[/{id}]` | ADMIN |
+| GET | `/api/v1/holiday-groups`, `/api/v1/holiday-groups/{id}` | signed in |
+| POST, PUT, DELETE | `/api/v1/holiday-groups[/{id}]` | ADMIN |
 | GET | `/api/v1/holidays`, `/api/v1/holidays/{id}` | signed in |
 | POST, PUT, DELETE | `/api/v1/holidays[/{id}]` | ADMIN |
 | GET | `/api/v1/leave-types`, `/api/v1/leave-types/{id}` | signed in |
@@ -167,7 +179,8 @@ Send `Content-Type: application/json`. `PUT` replaces the whole resource, so omi
 | Department | `name` | `managerId` |
 | Position | `name`, `departmentId` | `description` (max 500 characters) |
 | User | `name`, `email`, `password` (when creating), `roleId`, `departmentId`, `positionId`, `baseSalary`, `hireDate` (`YYYY-MM-DD`), `status` | `phone` |
-| Holiday | `name` (max 100), `date` (`YYYY-MM-DD`) | `description` (max 500) |
+| Holiday group | `name` (max 100), `year` (integer, four digits) | `description` (max 500) |
+| Holiday | `holidayGroupId`, `name` (max 100), `fromDate`, `toDate` (`YYYY-MM-DD`) | `description` (max 500) |
 | Leave type | `name` (max 100), `isPaid`, `requiresApproval` | `description` (max 500) |
 
 Passwords need at least 8 characters with a letter and a digit, and at most 72 bytes.
@@ -178,25 +191,35 @@ Passwords need at least 8 characters with a letter and a digit, and at most 72 b
 - While someone is assigned as a manager, they cannot be terminated, demoted, moved or deleted.
 - A position that has users cannot move to another department.
 - Terminated users cannot sign in.
-- Only one holiday per date. Past and future dates are allowed.
+- A holiday covers `fromDate` to `toDate`, both included; use the same date twice for one day. Past and future dates are allowed.
+- The server calculates `numberOfDays` as calendar days, so weekends count. A value sent by the client is ignored.
+- No two holidays may share a day, even in different groups.
+- A holiday's `fromDate` must be in its group's year; `toDate` may run into the next year.
+- A holiday group name is unique within its year. A group with holidays cannot be deleted or change its year.
 - Leave type names are unique, ignoring letter case.
 - `isPaid` and `requiresApproval` must be JSON `true` or `false` (not `"true"` or `1`). They are stored settings only: there is no payroll, balance or approval behaviour yet.
 - At least one ACTIVE ADMIN always remains: demoting, deactivating or deleting the last one is refused.
 
 ### Holidays and leave types
 
+Create a group first with `POST /api/v1/holiday-groups`:
+
+```json
+{"name": "Public Holidays 2027", "year": 2027}
+```
+
 Text is trimmed, and a blank `description` is stored as `null`. The server sets `id`, `createdAt` and `updatedAt`.
 
 `POST /api/v1/holidays` with an ADMIN token:
 
 ```json
-{"name": "Khmer New Year", "date": "2027-04-14", "description": "First day."}
+{"holidayGroupId": 1, "name": "Khmer New Year", "fromDate": "2027-04-14", "toDate": "2027-04-16"}
 ```
 
 answers 201:
 
 ```json
-{"data": {"id": 1, "name": "Khmer New Year", "date": "2027-04-14", "description": "First day.", "createdAt": "2026-12-26T09:00:00+07:00", "updatedAt": "2026-12-26T09:00:00+07:00"}}
+{"data": {"id": 1, "holidayGroupId": 1, "name": "Khmer New Year", "fromDate": "2027-04-14", "toDate": "2027-04-16", "numberOfDays": 3, "description": null, "createdAt": "2026-12-26T09:00:00+07:00", "updatedAt": "2026-12-26T09:00:00+07:00"}}
 ```
 
 `POST /api/v1/leave-types`:
@@ -211,10 +234,10 @@ answers 201:
 {"data": {"id": 1, "name": "Unpaid Leave", "description": null, "isPaid": false, "requiresApproval": true, "createdAt": "2026-12-26T09:00:00+07:00", "updatedAt": "2026-12-26T09:00:00+07:00"}}
 ```
 
-A date or name that is already used answers 409:
+A name that is already used, or dates that overlap, answer 409:
 
 ```json
-{"error": {"message": "A record with the same value already exists.", "fields": {"date": "This value is already in use."}}}
+{"error": {"message": "These dates overlap the holiday with id 1."}}
 ```
 
 ### Responses

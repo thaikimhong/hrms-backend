@@ -46,17 +46,23 @@ for ($i = 1; $i <= (int) $times; $i++) {
         }
     } elseif (in_array($mode, ['holiday', 'leave-type', 'holiday-move'], true)) {
         $repositories = new Repositories($directory);
-        $holidays = new HolidayService($repositories->holidays(), $repositories->integrityLock());
+        $holidays = new HolidayService($repositories->holidays(), $repositories->holidayGroups(), $repositories->integrityLock());
+        $holiday = static fn (string $name, string $from, string $to): array =>
+            ['holidayGroupId' => 1, 'name' => $name, 'fromDate' => $from, 'toDate' => $to];
         $leaveTypes = new LeaveTypeService($repositories->leaveTypes(), $repositories->integrityLock());
         try {
             match ($mode) {
-                // Every writer wants the same date, or the same name in another letter case.
-                'holiday' => $holidays->create(['name' => "Writer $writer", 'date' => sprintf('2027-01-%02d', $i)]),
+                // Ten-day blocks: the writers' ranges differ but all overlap. Names differ only in case.
+                'holiday' => $holidays->create($holiday(
+                    "Writer $writer",
+                    sprintf('2027-%02d-%02d', $i, $writer),
+                    sprintf('2027-%02d-%02d', $i, $writer + 6),
+                )),
                 'leave-type' => $leaveTypes->create([
                     'name' => ($writer % 2 === 0 ? 'TYPE ' : 'type ') . $i, 'isPaid' => true, 'requiresApproval' => true,
                 ]),
-                // Each writer moves its own holiday to the date the others want.
-                'holiday-move' => $holidays->replace((int) $writer, ['name' => 'Moved', 'date' => '2027-12-31']),
+                // Each writer moves its own holiday to the dates the others want.
+                'holiday-move' => $holidays->replace((int) $writer, $holiday('Moved', '2027-12-30', '2027-12-31')),
             };
             echo 'won ';
         } catch (ConflictException) {

@@ -2,7 +2,7 @@
     "openapi": "3.0.3",
     "info": {
         "title": "HRMS API",
-        "version": "0.11.0",
+        "version": "0.12.0",
         "description": "Human Resource Management System API."
     },
     "servers": [
@@ -22,6 +22,9 @@
         },
         {
             "name": "Users"
+        },
+        {
+            "name": "Holiday groups"
         },
         {
             "name": "Holidays"
@@ -1496,7 +1499,7 @@
                     "Holidays"
                 ],
                 "summary": "Create a holiday",
-                "description": "ADMIN only. One holiday per date. Past and future dates are allowed.",
+                "description": "ADMIN only. Covers fromDate to toDate, both included; the server calculates numberOfDays. Holidays cannot share a day, even across groups.",
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -1540,13 +1543,10 @@
                                     "$ref": "#/components/schemas/Error"
                                 },
                                 "examples": {
-                                    "duplicate": {
+                                    "overlap": {
                                         "value": {
                                             "error": {
-                                                "message": "A record with the same value already exists.",
-                                                "fields": {
-                                                    "date": "This value is already in use."
-                                                }
+                                                "message": "These dates overlap the holiday with id 1."
                                             }
                                         }
                                     }
@@ -1573,7 +1573,27 @@
                                             "error": {
                                                 "message": "Validation failed.",
                                                 "fields": {
-                                                    "date": "Must be a date in YYYY-MM-DD format."
+                                                    "toDate": "Must not be before fromDate."
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "group": {
+                                        "value": {
+                                            "error": {
+                                                "message": "Validation failed.",
+                                                "fields": {
+                                                    "holidayGroupId": "No holiday group with this id exists."
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "year": {
+                                        "value": {
+                                            "error": {
+                                                "message": "Validation failed.",
+                                                "fields": {
+                                                    "fromDate": "Must be in the holiday group's year, 2027."
                                                 }
                                             }
                                         }
@@ -1716,13 +1736,10 @@
                                     "$ref": "#/components/schemas/Error"
                                 },
                                 "examples": {
-                                    "duplicate": {
+                                    "overlap": {
                                         "value": {
                                             "error": {
-                                                "message": "A record with the same value already exists.",
-                                                "fields": {
-                                                    "date": "This value is already in use."
-                                                }
+                                                "message": "These dates overlap the holiday with id 1."
                                             }
                                         }
                                     }
@@ -1749,7 +1766,27 @@
                                             "error": {
                                                 "message": "Validation failed.",
                                                 "fields": {
-                                                    "date": "Must be a date in YYYY-MM-DD format."
+                                                    "toDate": "Must not be before fromDate."
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "group": {
+                                        "value": {
+                                            "error": {
+                                                "message": "Validation failed.",
+                                                "fields": {
+                                                    "holidayGroupId": "No holiday group with this id exists."
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "year": {
+                                        "value": {
+                                            "error": {
+                                                "message": "Validation failed.",
+                                                "fields": {
+                                                    "fromDate": "Must be in the holiday group's year, 2027."
                                                 }
                                             }
                                         }
@@ -2148,6 +2185,386 @@
                                         "value": {
                                             "error": {
                                                 "message": "Leave type not found."
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/InternalError"
+                    }
+                }
+            }
+        },
+        "/api/v1/holiday-groups": {
+            "get": {
+                "tags": [
+                    "Holiday groups"
+                ],
+                "summary": "List holiday groups",
+                "description": "Any signed-in user.",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/HolidayGroup"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/InternalError"
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Holiday groups"
+                ],
+                "summary": "Create a holiday group",
+                "description": "ADMIN only. A name is unique within a year, ignoring letter case.",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/HolidayGroupInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/HolidayGroup"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/BadRequest"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "409": {
+                        "description": "Conflicts with existing data.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                "examples": {
+                                    "duplicate": {
+                                        "value": {
+                                            "error": {
+                                                "message": "A record with the same value already exists.",
+                                                "fields": {
+                                                    "name": "This value is already in use.",
+                                                    "year": "This value is already in use."
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/PayloadTooLarge"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/UnsupportedMediaType"
+                    },
+                    "422": {
+                        "description": "Invalid input.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                "examples": {
+                                    "invalid": {
+                                        "value": {
+                                            "error": {
+                                                "message": "Validation failed.",
+                                                "fields": {
+                                                    "year": "Must be an integer."
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/InternalError"
+                    }
+                }
+            }
+        },
+        "/api/v1/holiday-groups/{id}": {
+            "get": {
+                "tags": [
+                    "Holiday groups"
+                ],
+                "summary": "Get a holiday group",
+                "description": "Any signed-in user.",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Id"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/HolidayGroup"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "404": {
+                        "description": "No record with this id.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                "examples": {
+                                    "missing": {
+                                        "value": {
+                                            "error": {
+                                                "message": "Holiday group not found."
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/InternalError"
+                    }
+                }
+            },
+            "put": {
+                "tags": [
+                    "Holiday groups"
+                ],
+                "summary": "Replace a holiday group",
+                "description": "ADMIN only. Replaces the whole group: an omitted description becomes null. A group with holidays cannot change its year.",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Id"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/HolidayGroupInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Replaced",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/HolidayGroup"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/BadRequest"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "description": "No record with this id.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                "examples": {
+                                    "missing": {
+                                        "value": {
+                                            "error": {
+                                                "message": "Holiday group not found."
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflicts with existing data.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                "examples": {
+                                    "duplicate": {
+                                        "value": {
+                                            "error": {
+                                                "message": "A record with the same value already exists.",
+                                                "fields": {
+                                                    "name": "This value is already in use.",
+                                                    "year": "This value is already in use."
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "hasHolidays": {
+                                        "value": {
+                                            "error": {
+                                                "message": "A holiday group with holidays cannot change its year."
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/PayloadTooLarge"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/UnsupportedMediaType"
+                    },
+                    "422": {
+                        "description": "Invalid input.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                "examples": {
+                                    "invalid": {
+                                        "value": {
+                                            "error": {
+                                                "message": "Validation failed.",
+                                                "fields": {
+                                                    "year": "Must be an integer."
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/InternalError"
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "Holiday groups"
+                ],
+                "summary": "Delete a holiday group",
+                "description": "ADMIN only. Refused while the group has holidays.",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Id"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Deleted"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "description": "No record with this id.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                "examples": {
+                                    "missing": {
+                                        "value": {
+                                            "error": {
+                                                "message": "Holiday group not found."
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflicts with existing data.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                "examples": {
+                                    "hasHolidays": {
+                                        "value": {
+                                            "error": {
+                                                "message": "This holiday group still has holidays."
                                             }
                                         }
                                     }
@@ -2744,15 +3161,29 @@
                         "type": "integer",
                         "example": 1
                     },
+                    "holidayGroupId": {
+                        "type": "integer",
+                        "example": 1
+                    },
                     "name": {
                         "type": "string",
                         "maxLength": 100,
                         "example": "Khmer New Year"
                     },
-                    "date": {
+                    "fromDate": {
                         "type": "string",
                         "format": "date",
                         "example": "2027-04-14"
+                    },
+                    "toDate": {
+                        "type": "string",
+                        "format": "date",
+                        "example": "2027-04-16"
+                    },
+                    "numberOfDays": {
+                        "type": "integer",
+                        "example": 3,
+                        "description": "Calendar days, both ends included."
                     },
                     "description": {
                         "type": "string",
@@ -2775,15 +3206,26 @@
             "HolidayInput": {
                 "type": "object",
                 "properties": {
+                    "holidayGroupId": {
+                        "type": "integer",
+                        "example": 1,
+                        "description": "A holiday group whose year matches fromDate."
+                    },
                     "name": {
                         "type": "string",
                         "maxLength": 100,
                         "example": "Khmer New Year"
                     },
-                    "date": {
+                    "fromDate": {
                         "type": "string",
                         "format": "date",
                         "example": "2027-04-14"
+                    },
+                    "toDate": {
+                        "type": "string",
+                        "format": "date",
+                        "example": "2027-04-16",
+                        "description": "Same as fromDate for one day."
                     },
                     "description": {
                         "type": "string",
@@ -2793,8 +3235,10 @@
                     }
                 },
                 "required": [
+                    "holidayGroupId",
                     "name",
-                    "date"
+                    "fromDate",
+                    "toDate"
                 ]
             },
             "LeaveType": {
@@ -2862,6 +3306,58 @@
                     "name",
                     "isPaid",
                     "requiresApproval"
+                ]
+            },
+            "HolidayGroup": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "example": 1
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 100,
+                        "example": "Public Holidays in Cambodia 2027"
+                    },
+                    "year": {
+                        "type": "integer",
+                        "minimum": 1000,
+                        "maximum": 9999,
+                        "example": 2027
+                    },
+                    "description": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500,
+                        "example": "Government calendar."
+                    }
+                }
+            },
+            "HolidayGroupInput": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "maxLength": 100,
+                        "example": "Public Holidays in Cambodia 2027"
+                    },
+                    "year": {
+                        "type": "integer",
+                        "minimum": 1000,
+                        "maximum": 9999,
+                        "example": 2027
+                    },
+                    "description": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500,
+                        "example": "Government calendar."
+                    }
+                },
+                "required": [
+                    "name",
+                    "year"
                 ]
             }
         }

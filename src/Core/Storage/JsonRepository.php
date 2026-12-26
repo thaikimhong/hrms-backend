@@ -110,6 +110,37 @@ final class JsonRepository implements RepositoryInterface
     }
 
     /**
+     * Passes every record through $transform and saves the result in one write, so
+     * all of them change or none does. For data migrations only: unlike update(),
+     * it can remove fields. Ids cannot change.
+     *
+     * @param Closure(array<string, mixed>): array<string, mixed> $transform
+     */
+    public function rewrite(Closure $transform): void
+    {
+        $this->locked(LOCK_EX, function () use ($transform): void {
+            $store = $this->load();
+            $records = [];
+
+            foreach ($store['records'] as $current) {
+                $record = $transform($current);
+
+                if (($record['id'] ?? null) !== $current['id']) {
+                    throw new InvalidArgumentException('A migration cannot change ids.');
+                }
+
+                $data = $record;
+                unset($data['id']);
+                $this->assertValid($data);
+                $this->assertUnique($record, $records);
+                $records[] = $record;
+            }
+
+            $this->save(['nextId' => $store['nextId'], 'records' => $records]);
+        });
+    }
+
+    /**
      * The read, both checks and the write all happen under one exclusive lock.
      *
      * @param array<string, scalar|null> $expected

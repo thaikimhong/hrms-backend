@@ -111,6 +111,14 @@ final class Rule
         );
     }
 
+    public static function max(int|float $maximum): self
+    {
+        return self::that(
+            static fn (mixed $v): bool => (is_int($v) || is_float($v)) && $v <= $maximum,
+            "Must be at most $maximum.",
+        );
+    }
+
     /** @param string $pattern One of the Patterns constants */
     public static function regex(string $pattern, string $problem): self
     {

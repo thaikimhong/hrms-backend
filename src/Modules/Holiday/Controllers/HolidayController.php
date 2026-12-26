@@ -28,13 +28,13 @@ final class HolidayController
         return JsonResponse::success($this->holidays->get($this->id($request)));
     }
 
-    /** POST /api/v1/holidays {name, date, description?} -> 201, 400, 409, 413, 415, 422 */
+    /** POST /api/v1/holidays {holidayGroupId, name, fromDate, toDate, description?} -> 201, 400, 409, 413, 415, 422 */
     public function store(Request $request): JsonResponse
     {
         return JsonResponse::success($this->holidays->create($request->json()), 201);
     }
 
-    /** PUT /api/v1/holidays/{id} {name, date, description?} -> 200, 400, 404, 409, 413, 415, 422 */
+    /** PUT /api/v1/holidays/{id} {holidayGroupId, name, fromDate, toDate, description?} -> 200, 400, 404, 409, 413, 415, 422 */
     public function update(Request $request): JsonResponse
     {
         return JsonResponse::success($this->holidays->replace($this->id($request), $request->json()));

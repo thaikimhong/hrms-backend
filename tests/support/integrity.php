@@ -11,6 +11,8 @@ declare(strict_types=1);
 use App\Core\Autoloader;
 use App\Modules\Auth\Services\SessionService;
 use App\Modules\Department\Services\DepartmentService;
+use App\Modules\Holiday\Services\HolidayService;
+use App\Modules\HolidayGroup\Services\HolidayGroupService;
 use App\Modules\Position\Services\PositionService;
 use App\Modules\Repositories;
 use App\Modules\User\Services\UserService;
@@ -32,6 +34,8 @@ $store = [
     'positions' => $repositories->positions(),
     'users' => $repositories->users(),
     'roles' => $repositories->roles(),
+    'holidayGroups' => $repositories->holidayGroups(),
+    'holidays' => $repositories->holidays(),
 ];
 
 // The read that is the last check before each action writes.
@@ -47,6 +51,10 @@ $pauses = [
     'assign-manager' => ['users', 'findById'],
     'terminate-manager' => ['positions', 'findById'],
     'demote-manager' => ['positions', 'findById'],
+    'create-holiday' => ['holidays', 'findAll'],
+    'move-holiday' => ['holidays', 'findAll'],
+    'delete-holiday-group' => ['holidays', 'findAll'],
+    'change-group-year' => ['holidays', 'findAll'],
 ];
 
 // e.g. "demote-admin-2": what is done to which user. The last check is a read of all users.
@@ -80,6 +88,9 @@ $user = static fn (int $departmentId, int $positionId): array => [
     'baseSalary' => 1, 'hireDate' => '2026-01-01', 'status' => 'ACTIVE',
 ];
 
+$groups = new HolidayGroupService($store['holidayGroups'], $store['holidays'], $lock);
+$holidays = new HolidayService($store['holidays'], $store['holidayGroups'], $lock);
+
 $changeAdmin = static function (string $what, int $id) use ($users, $user): void {
     $changes = $what === 'demote' ? ['roleId' => 3] : ['roleId' => 1, 'status' => 'TERMINATED'];
 
@@ -91,6 +102,10 @@ $changeAdmin = static function (string $what, int $id) use ($users, $user): void
 try {
     $adminAction ? $changeAdmin($admin[1], (int) $admin[2]) : match ($action) {
         'delete-department' => $departments->delete(1),
+        'create-holiday' => $holidays->create(['holidayGroupId' => 1, 'name' => 'New', 'fromDate' => '2027-05-01', 'toDate' => '2027-05-02']),
+        'move-holiday' => $holidays->replace(1, ['holidayGroupId' => 1, 'name' => 'Moved', 'fromDate' => '2027-05-02', 'toDate' => '2027-05-03']),
+        'delete-holiday-group' => $groups->delete(1),
+        'change-group-year' => $groups->replace(1, ['name' => 'Public', 'year' => 2028]),
         'create-position' => $positions->create(['name' => 'Clerk', 'departmentId' => 1]),
         'move-position' => $positions->replace(1, ['name' => 'Clerk', 'departmentId' => 1]),
         'delete-position' => $positions->delete(1),

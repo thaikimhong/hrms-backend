@@ -25,9 +25,15 @@ final class Repositories
         return new JsonRepository('departments', $this->directory, unique: ['name', 'managerId']);
     }
 
+    public function holidayGroups(): RepositoryInterface
+    {
+        return new JsonRepository('holiday_groups', $this->directory, unique: [['name', 'year']]);
+    }
+
     public function holidays(): RepositoryInterface
     {
-        return new JsonRepository('holidays', $this->directory, unique: ['date']);
+        // Overlapping dates cannot be declared here; HolidayService checks them.
+        return new JsonRepository('holidays', $this->directory);
     }
 
     public function leaveTypes(): RepositoryInterface

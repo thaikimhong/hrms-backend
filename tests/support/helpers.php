@@ -133,6 +133,12 @@ function userBody(array $changes = []): array
     ];
 }
 
+/** A valid holiday for group 1, of 2027, with any field replaced. */
+function holidayBody(array $changes = []): array
+{
+    return $changes + ['holidayGroupId' => 1, 'name' => 'Khmer New Year', 'fromDate' => '2027-04-14', 'toDate' => '2027-04-16'];
+}
+
 const TEST_PASSWORD = 'correct-horse-1';
 
 /**
