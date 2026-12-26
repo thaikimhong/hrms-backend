@@ -25,6 +25,16 @@ final class Repositories
         return new JsonRepository('departments', $this->directory, unique: ['name', 'managerId']);
     }
 
+    public function holidays(): RepositoryInterface
+    {
+        return new JsonRepository('holidays', $this->directory, unique: ['date']);
+    }
+
+    public function leaveTypes(): RepositoryInterface
+    {
+        return new JsonRepository('leave_types', $this->directory, unique: ['name']);
+    }
+
     public function loginAttempts(): RepositoryInterface
     {
         return new JsonRepository('login_attempts', $this->directory, unique: ['key']);

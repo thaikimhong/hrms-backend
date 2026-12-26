@@ -1,6 +1,6 @@
 <?php
 
-/** Usage: php writer.php <directory> <start-file> create|update|unique|approve|throttle <writer-number> <times> */
+/** Usage: php writer.php <directory> <start-file> create|update|unique|approve|throttle|holiday|leave-type|holiday-move <writer-number> <times> */
 
 declare(strict_types=1);
 
@@ -9,6 +9,8 @@ use App\Core\Autoloader;
 use App\Core\Storage\ConflictException;
 use App\Core\Storage\JsonRepository;
 use App\Modules\Auth\Services\LoginThrottle;
+use App\Modules\Holiday\Services\HolidayService;
+use App\Modules\LeaveType\Services\LeaveTypeService;
 use App\Modules\Repositories;
 
 if (PHP_SAPI !== 'cli') {
@@ -40,6 +42,24 @@ for ($i = 1; $i <= (int) $times; $i++) {
                 ->attempt('a@example.com', '192.0.2.1');
             echo 'won ';
         } catch (TooManyAttemptsException) {
+            echo 'lost ';
+        }
+    } elseif (in_array($mode, ['holiday', 'leave-type', 'holiday-move'], true)) {
+        $repositories = new Repositories($directory);
+        $holidays = new HolidayService($repositories->holidays(), $repositories->integrityLock());
+        $leaveTypes = new LeaveTypeService($repositories->leaveTypes(), $repositories->integrityLock());
+        try {
+            match ($mode) {
+                // Every writer wants the same date, or the same name in another letter case.
+                'holiday' => $holidays->create(['name' => "Writer $writer", 'date' => sprintf('2027-01-%02d', $i)]),
+                'leave-type' => $leaveTypes->create([
+                    'name' => ($writer % 2 === 0 ? 'TYPE ' : 'type ') . $i, 'isPaid' => true, 'requiresApproval' => true,
+                ]),
+                // Each writer moves its own holiday to the date the others want.
+                'holiday-move' => $holidays->replace((int) $writer, ['name' => 'Moved', 'date' => '2027-12-31']),
+            };
+            echo 'won ';
+        } catch (ConflictException) {
             echo 'lost ';
         }
     } else {

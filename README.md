@@ -13,7 +13,8 @@ All responses are JSON. Data is stored in JSON files for now; MySQL is planned. 
 | Departments, positions, users and roles | Done |
 | Authentication and role-based access | Done |
 | Swagger UI / OpenAPI | Done |
-| Holidays and leave requests | Not started |
+| Holidays and leave types | Done |
+| Leave requests | Not started |
 | Login rate limiting, last-administrator protection | Done |
 | CORS | Not started |
 | MySQL storage | Not started |
@@ -139,6 +140,10 @@ Paths are relative to the base URL above. Every endpoint is under `/api/v1`; pat
 | POST, PUT, DELETE | `/api/v1/departments[/{id}]` | ADMIN |
 | GET | `/api/v1/positions`, `/api/v1/positions/{id}` | signed in |
 | POST, PUT, DELETE | `/api/v1/positions[/{id}]` | ADMIN |
+| GET | `/api/v1/holidays`, `/api/v1/holidays/{id}` | signed in |
+| POST, PUT, DELETE | `/api/v1/holidays[/{id}]` | ADMIN |
+| GET | `/api/v1/leave-types`, `/api/v1/leave-types/{id}` | signed in |
+| POST, PUT, DELETE | `/api/v1/leave-types[/{id}]` | ADMIN |
 | GET | `/api/v1/users` | ADMIN, MANAGER |
 | GET | `/api/v1/users/{id}` | see below |
 | POST, PUT, DELETE | `/api/v1/users[/{id}]` | ADMIN |
@@ -162,6 +167,8 @@ Send `Content-Type: application/json`. `PUT` replaces the whole resource, so omi
 | Department | `name` | `managerId` |
 | Position | `name`, `departmentId` | `description` (max 500 characters) |
 | User | `name`, `email`, `password` (when creating), `roleId`, `departmentId`, `positionId`, `baseSalary`, `hireDate` (`YYYY-MM-DD`), `status` | `phone` |
+| Holiday | `name` (max 100), `date` (`YYYY-MM-DD`) | `description` (max 500) |
+| Leave type | `name` (max 100), `isPaid`, `requiresApproval` | `description` (max 500) |
 
 Passwords need at least 8 characters with a letter and a digit, and at most 72 bytes.
 
@@ -171,7 +178,44 @@ Passwords need at least 8 characters with a letter and a digit, and at most 72 b
 - While someone is assigned as a manager, they cannot be terminated, demoted, moved or deleted.
 - A position that has users cannot move to another department.
 - Terminated users cannot sign in.
+- Only one holiday per date. Past and future dates are allowed.
+- Leave type names are unique, ignoring letter case.
+- `isPaid` and `requiresApproval` must be JSON `true` or `false` (not `"true"` or `1`). They are stored settings only: there is no payroll, balance or approval behaviour yet.
 - At least one ACTIVE ADMIN always remains: demoting, deactivating or deleting the last one is refused.
+
+### Holidays and leave types
+
+Text is trimmed, and a blank `description` is stored as `null`. The server sets `id`, `createdAt` and `updatedAt`.
+
+`POST /api/v1/holidays` with an ADMIN token:
+
+```json
+{"name": "Khmer New Year", "date": "2027-04-14", "description": "First day."}
+```
+
+answers 201:
+
+```json
+{"data": {"id": 1, "name": "Khmer New Year", "date": "2027-04-14", "description": "First day.", "createdAt": "2026-12-26T09:00:00+07:00", "updatedAt": "2026-12-26T09:00:00+07:00"}}
+```
+
+`POST /api/v1/leave-types`:
+
+```json
+{"name": "Unpaid Leave", "isPaid": false, "requiresApproval": true}
+```
+
+answers 201:
+
+```json
+{"data": {"id": 1, "name": "Unpaid Leave", "description": null, "isPaid": false, "requiresApproval": true, "createdAt": "2026-12-26T09:00:00+07:00", "updatedAt": "2026-12-26T09:00:00+07:00"}}
+```
+
+A date or name that is already used answers 409:
+
+```json
+{"error": {"message": "A record with the same value already exists.", "fields": {"date": "This value is already in use."}}}
+```
 
 ### Responses
 

@@ -14,6 +14,10 @@ use App\Modules\Auth\Services\LoginThrottle;
 use App\Modules\Auth\Services\SessionService;
 use App\Modules\Department\Controllers\DepartmentController;
 use App\Modules\Department\Services\DepartmentService;
+use App\Modules\Holiday\Controllers\HolidayController;
+use App\Modules\Holiday\Services\HolidayService;
+use App\Modules\LeaveType\Controllers\LeaveTypeController;
+use App\Modules\LeaveType\Services\LeaveTypeService;
 use App\Modules\Position\Controllers\PositionController;
 use App\Modules\Position\Services\PositionService;
 use App\Modules\Repositories;
@@ -62,6 +66,15 @@ return static function (
         $repositories->integrityLock(),
     ));
 
+    $holidays = new HolidayController(new HolidayService(
+        $repositories->holidays(),
+        $repositories->integrityLock(),
+    ));
+    $leaveTypes = new LeaveTypeController(new LeaveTypeService(
+        $repositories->leaveTypes(),
+        $repositories->integrityLock(),
+    ));
+
     $authentication ??= new AuthenticationMiddleware($authService);
     $adminOnly = new AuthorizationMiddleware(Role::ADMIN);
     $adminOrManager = new AuthorizationMiddleware(Role::ADMIN, Role::MANAGER);
@@ -74,7 +87,7 @@ return static function (
 
     // Version 1. A breaking change goes into a new '/api/v2' group, which can reuse
     // the controllers above; the v1 routes stay as they are.
-    $v1 = static function (Router $router) use ($authentication, $auth, $departments, $positions, $users, $adminOnly, $adminOrManager): void {
+    $v1 = static function (Router $router) use ($authentication, $auth, $departments, $positions, $users, $holidays, $leaveTypes, $adminOnly, $adminOrManager): void {
         $router->get('/health', static fn (Request $request): JsonResponse => JsonResponse::success([
             'status' => 'ok',
             'time' => date(DATE_ATOM),
@@ -82,7 +95,7 @@ return static function (
         $router->post('/auth/login', $auth->login(...));
 
         // Request and response details are on each controller method.
-        $router->group('', static function (Router $router) use ($auth, $departments, $positions, $users, $adminOnly, $adminOrManager): void {
+        $router->group('', static function (Router $router) use ($auth, $departments, $positions, $users, $holidays, $leaveTypes, $adminOnly, $adminOrManager): void {
             $router->post('/auth/logout', $auth->logout(...));
             $router->get('/auth/me', $auth->me(...));
 
@@ -100,6 +113,22 @@ return static function (
                 $router->post('/', $positions->store(...), [$adminOnly]);
                 $router->put('/{id}', $positions->update(...), [$adminOnly]);
                 $router->delete('/{id}', $positions->destroy(...), [$adminOnly]);
+            });
+
+            $router->group('/holidays', static function (Router $router) use ($holidays, $adminOnly): void {
+                $router->get('/', $holidays->index(...));
+                $router->get('/{id}', $holidays->show(...));
+                $router->post('/', $holidays->store(...), [$adminOnly]);
+                $router->put('/{id}', $holidays->update(...), [$adminOnly]);
+                $router->delete('/{id}', $holidays->destroy(...), [$adminOnly]);
+            });
+
+            $router->group('/leave-types', static function (Router $router) use ($leaveTypes, $adminOnly): void {
+                $router->get('/', $leaveTypes->index(...));
+                $router->get('/{id}', $leaveTypes->show(...));
+                $router->post('/', $leaveTypes->store(...), [$adminOnly]);
+                $router->put('/{id}', $leaveTypes->update(...), [$adminOnly]);
+                $router->delete('/{id}', $leaveTypes->destroy(...), [$adminOnly]);
             });
 
             // Which users an ADMIN, MANAGER or EMPLOYEE may read is decided in UserService.
