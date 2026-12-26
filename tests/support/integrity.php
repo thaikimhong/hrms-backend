@@ -8,12 +8,15 @@
 
 declare(strict_types=1);
 
+use App\Core\Auth\AuthenticatedUser;
 use App\Core\Autoloader;
 use App\Modules\Auth\Services\SessionService;
 use App\Modules\Department\Services\DepartmentService;
 use App\Modules\Holiday\Services\HolidayService;
 use App\Modules\HolidayGroup\Services\HolidayGroupService;
 use App\Modules\Position\Services\PositionService;
+use App\Modules\LeaveRequest\Services\LeaveRequestService;
+use App\Modules\LeaveType\Services\LeaveTypeService;
 use App\Modules\Repositories;
 use App\Modules\User\Services\UserService;
 
@@ -36,6 +39,8 @@ $store = [
     'roles' => $repositories->roles(),
     'holidayGroups' => $repositories->holidayGroups(),
     'holidays' => $repositories->holidays(),
+    'leaveTypes' => $repositories->leaveTypes(),
+    'leaveRequests' => $repositories->leaveRequests(),
 ];
 
 // The read that is the last check before each action writes.
@@ -52,6 +57,11 @@ $pauses = [
     'terminate-manager' => ['positions', 'findById'],
     'demote-manager' => ['positions', 'findById'],
     'create-holiday' => ['holidays', 'findAll'],
+    'request-leave' => ['leaveRequests', 'findAll'],
+    'delete-leave-type' => ['leaveRequests', 'findAll'],
+    'approve-leave' => ['leaveRequests', 'findById'],
+    'reject-leave' => ['leaveRequests', 'findById'],
+    'cancel-leave' => ['leaveRequests', 'findById'],
     'move-holiday' => ['holidays', 'findAll'],
     'delete-holiday-group' => ['holidays', 'findAll'],
     'change-group-year' => ['holidays', 'findAll'],
@@ -80,7 +90,7 @@ if ($order === 'first') {
 $lock = $repositories->integrityLock();
 $departments = new DepartmentService($store['departments'], $store['positions'], $store['users'], $store['roles'], $lock);
 $positions = new PositionService($store['positions'], $store['departments'], $store['users'], $lock);
-$users = new UserService($store['users'], $store['roles'], $store['departments'], $store['positions'], new SessionService($repositories->sessions()), $lock);
+$users = new UserService($store['users'], $store['roles'], $store['departments'], $store['positions'], new SessionService($repositories->sessions()), $lock, $store['leaveRequests']);
 
 $user = static fn (int $departmentId, int $positionId): array => [
     'name' => 'Racer', 'email' => 'racer@example.com', 'password' => 'password123', 'roleId' => 2,
@@ -90,6 +100,13 @@ $user = static fn (int $departmentId, int $positionId): array => [
 
 $groups = new HolidayGroupService($store['holidayGroups'], $store['holidays'], $lock);
 $holidays = new HolidayService($store['holidays'], $store['holidayGroups'], $lock);
+
+$leaveTypes = new LeaveTypeService($store['leaveTypes'], $lock, $store['leaveRequests']);
+$leaveRequests = new LeaveRequestService(
+    $store['leaveRequests'], $store['users'], $store['departments'], $store['leaveTypes'], $store['holidays'], $lock,
+);
+$requester = new AuthenticatedUser(1, 'EMPLOYEE', 0);
+$decider = new AuthenticatedUser(99, 'ADMIN', 0);
 
 $changeAdmin = static function (string $what, int $id) use ($users, $user): void {
     $changes = $what === 'demote' ? ['roleId' => 3] : ['roleId' => 1, 'status' => 'TERMINATED'];
@@ -102,6 +119,11 @@ $changeAdmin = static function (string $what, int $id) use ($users, $user): void
 try {
     $adminAction ? $changeAdmin($admin[1], (int) $admin[2]) : match ($action) {
         'delete-department' => $departments->delete(1),
+        'request-leave' => $leaveRequests->create($requester, ['leaveTypeId' => 1, 'startDate' => '2027-05-03', 'endDate' => '2027-05-07', 'reason' => 'Race']),
+        'delete-leave-type' => $leaveTypes->delete(1),
+        'approve-leave' => $leaveRequests->approve($decider, 1),
+        'reject-leave' => $leaveRequests->reject($decider, 1),
+        'cancel-leave' => $leaveRequests->cancel($requester, 1),
         'create-holiday' => $holidays->create(['holidayGroupId' => 1, 'name' => 'New', 'fromDate' => '2027-05-01', 'toDate' => '2027-05-02']),
         'move-holiday' => $holidays->replace(1, ['holidayGroupId' => 1, 'name' => 'Moved', 'fromDate' => '2027-05-02', 'toDate' => '2027-05-03']),
         'delete-holiday-group' => $groups->delete(1),

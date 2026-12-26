@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\LeaveType\Services;
 
 use App\Core\NotFoundException;
+use App\Core\Storage\ConflictException;
 use App\Core\Storage\IntegrityLock;
 use App\Core\Storage\RepositoryInterface;
 use App\Core\Validation\Rule;
@@ -23,6 +24,7 @@ final class LeaveTypeService
     public function __construct(
         private readonly RepositoryInterface $leaveTypes,
         private readonly IntegrityLock $integrity,
+        private readonly RepositoryInterface $leaveRequests,
     ) {
     }
 
@@ -72,8 +74,13 @@ final class LeaveTypeService
 
     public function delete(int $id): void
     {
-        // Leave requests will refer to leave types: check for them here, inside the lock.
         $this->integrity->run(function () use ($id): void {
+            foreach ($this->leaveRequests->findAll() as $request) {
+                if ($request['leaveTypeId'] === $id) {
+                    throw new ConflictException('This leave type is used by leave requests.');
+                }
+            }
+
             if (!$this->leaveTypes->delete($id)) {
                 throw $this->notFound();
             }

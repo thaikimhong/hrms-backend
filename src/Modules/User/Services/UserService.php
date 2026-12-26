@@ -15,6 +15,7 @@ use App\Core\Validation\Rule;
 use App\Core\Validation\ValidationException;
 use App\Core\Validation\Validator;
 use App\Modules\Auth\Services\SessionService;
+use App\Modules\Department\ManagedDepartment;
 use App\Modules\Role\Role;
 
 /**
@@ -35,6 +36,7 @@ final class UserService
         private readonly RepositoryInterface $positions,
         private readonly SessionService $sessions,
         private readonly IntegrityLock $integrity,
+        private readonly RepositoryInterface $leaveRequests,
     ) {
     }
 
@@ -160,6 +162,10 @@ final class UserService
                 throw new ConflictException('This user manages a department. Clear or reassign that manager first.');
             }
 
+            if ($this->hasLeaveRequests($id)) {
+                throw new ConflictException('This user has leave requests. Set their status to TERMINATED instead.');
+            }
+
             if (!$this->users->delete($id)) {
                 throw $this->notFound();
             }
@@ -217,6 +223,18 @@ final class UserService
         return $user;
     }
 
+    /** As the requester or as the one who decided. */
+    private function hasLeaveRequests(int $userId): bool
+    {
+        foreach ($this->leaveRequests->findAll() as $request) {
+            if ($request['userId'] === $userId || $request['approveBy'] === $userId) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private function managesDepartment(int $userId): bool
     {
         return $this->managedDepartmentId($userId) !== null;
@@ -224,13 +242,7 @@ final class UserService
 
     private function managedDepartmentId(int $userId): ?int
     {
-        foreach ($this->departments->findAll() as $department) {
-            if (($department['managerId'] ?? null) === $userId) {
-                return $department['id'];
-            }
-        }
-
-        return null;
+        return ManagedDepartment::idFor($this->departments, $userId);
     }
 
     /** @param array<string, mixed> $user */

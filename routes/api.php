@@ -18,6 +18,8 @@ use App\Modules\Holiday\Controllers\HolidayController;
 use App\Modules\Holiday\Services\HolidayService;
 use App\Modules\HolidayGroup\Controllers\HolidayGroupController;
 use App\Modules\HolidayGroup\Services\HolidayGroupService;
+use App\Modules\LeaveRequest\Controllers\LeaveRequestController;
+use App\Modules\LeaveRequest\Services\LeaveRequestService;
 use App\Modules\LeaveType\Controllers\LeaveTypeController;
 use App\Modules\LeaveType\Services\LeaveTypeService;
 use App\Modules\Position\Controllers\PositionController;
@@ -66,6 +68,7 @@ return static function (
         $repositories->positions(),
         $sessions,
         $repositories->integrityLock(),
+        $repositories->leaveRequests(),
     ));
 
     $holidayGroups = new HolidayGroupController(new HolidayGroupService(
@@ -81,6 +84,15 @@ return static function (
     $leaveTypes = new LeaveTypeController(new LeaveTypeService(
         $repositories->leaveTypes(),
         $repositories->integrityLock(),
+        $repositories->leaveRequests(),
+    ));
+    $leaveRequests = new LeaveRequestController(new LeaveRequestService(
+        $repositories->leaveRequests(),
+        $repositories->users(),
+        $repositories->departments(),
+        $repositories->leaveTypes(),
+        $repositories->holidays(),
+        $repositories->integrityLock(),
     ));
 
     $authentication ??= new AuthenticationMiddleware($authService);
@@ -95,7 +107,7 @@ return static function (
 
     // Version 1. A breaking change goes into a new '/api/v2' group, which can reuse
     // the controllers above; the v1 routes stay as they are.
-    $v1 = static function (Router $router) use ($authentication, $auth, $departments, $positions, $users, $holidayGroups, $holidays, $leaveTypes, $adminOnly, $adminOrManager): void {
+    $v1 = static function (Router $router) use ($authentication, $auth, $departments, $positions, $users, $holidayGroups, $holidays, $leaveTypes, $leaveRequests, $adminOnly, $adminOrManager): void {
         $router->get('/health', static fn (Request $request): JsonResponse => JsonResponse::success([
             'status' => 'ok',
             'time' => date(DATE_ATOM),
@@ -103,7 +115,7 @@ return static function (
         $router->post('/auth/login', $auth->login(...));
 
         // Request and response details are on each controller method.
-        $router->group('', static function (Router $router) use ($auth, $departments, $positions, $users, $holidayGroups, $holidays, $leaveTypes, $adminOnly, $adminOrManager): void {
+        $router->group('', static function (Router $router) use ($auth, $departments, $positions, $users, $holidayGroups, $holidays, $leaveTypes, $leaveRequests, $adminOnly, $adminOrManager): void {
             $router->post('/auth/logout', $auth->logout(...));
             $router->get('/auth/me', $auth->me(...));
 
@@ -145,6 +157,16 @@ return static function (
                 $router->post('/', $leaveTypes->store(...), [$adminOnly]);
                 $router->put('/{id}', $leaveTypes->update(...), [$adminOnly]);
                 $router->delete('/{id}', $leaveTypes->destroy(...), [$adminOnly]);
+            });
+
+            // Whose requests each role may see or decide is checked in LeaveRequestService.
+            $router->group('/leave-requests', static function (Router $router) use ($leaveRequests, $adminOrManager): void {
+                $router->get('/', $leaveRequests->index(...));
+                $router->get('/{id}', $leaveRequests->show(...));
+                $router->post('/', $leaveRequests->store(...));
+                $router->post('/{id}/approve', $leaveRequests->approve(...), [$adminOrManager]);
+                $router->post('/{id}/reject', $leaveRequests->reject(...), [$adminOrManager]);
+                $router->post('/{id}/cancel', $leaveRequests->cancel(...));
             });
 
             // Which users an ADMIN, MANAGER or EMPLOYEE may read is decided in UserService.

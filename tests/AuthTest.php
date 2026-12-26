@@ -225,6 +225,7 @@ test('authorization: UserService checks ownership itself, without any middleware
         $repositories->positions(),
         new SessionService($repositories->sessions()),
         $repositories->integrityLock(),
+        $repositories->leaveRequests(),
     );
     $employee = new AuthenticatedUser(3, 'EMPLOYEE', 1);
 

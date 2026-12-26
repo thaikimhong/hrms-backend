@@ -36,6 +36,12 @@ final class Repositories
         return new JsonRepository('holidays', $this->directory);
     }
 
+    public function leaveRequests(): RepositoryInterface
+    {
+        // Overlapping dates are checked by LeaveRequestService.
+        return new JsonRepository('leave_requests', $this->directory);
+    }
+
     public function leaveTypes(): RepositoryInterface
     {
         return new JsonRepository('leave_types', $this->directory, unique: ['name']);

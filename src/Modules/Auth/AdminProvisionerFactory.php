@@ -28,7 +28,7 @@ final class AdminProvisionerFactory
             new RoleSeeder($roles, $lock),
             new DepartmentService($departments, $positions, $users, $roles, $lock),
             new PositionService($positions, $departments, $users, $lock),
-            new UserService($users, $roles, $departments, $positions, new SessionService($repositories->sessions()), $lock),
+            new UserService($users, $roles, $departments, $positions, new SessionService($repositories->sessions()), $lock, $repositories->leaveRequests()),
             $lock,
         );
     }

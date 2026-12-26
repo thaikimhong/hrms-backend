@@ -2,7 +2,7 @@
     "openapi": "3.0.3",
     "info": {
         "title": "HRMS API",
-        "version": "0.12.0",
+        "version": "0.13.0",
         "description": "Human Resource Management System API."
     },
     "servers": [
@@ -31,6 +31,9 @@
         },
         {
             "name": "Leave types"
+        },
+        {
+            "name": "Leave requests"
         },
         {
             "name": "System"
@@ -1355,6 +1358,9 @@
                             }
                         }
                     },
+                    "413": {
+                        "$ref": "#/components/responses/PayloadTooLarge"
+                    },
                     "415": {
                         "$ref": "#/components/responses/UnsupportedMediaType"
                     },
@@ -1382,9 +1388,6 @@
                     },
                     "500": {
                         "$ref": "#/components/responses/InternalError"
-                    },
-                    "413": {
-                        "$ref": "#/components/responses/PayloadTooLarge"
                     }
                 }
             },
@@ -1447,6 +1450,13 @@
                                         "value": {
                                             "error": {
                                                 "message": "The last active administrator cannot be demoted, deactivated or deleted."
+                                            }
+                                        }
+                                    },
+                                    "hasLeaveRequests": {
+                                        "value": {
+                                            "error": {
+                                                "message": "This user has leave requests. Set their status to TERMINATED instead."
                                             }
                                         }
                                     }
@@ -2157,7 +2167,7 @@
                     "Leave types"
                 ],
                 "summary": "Delete a leave type",
-                "description": "ADMIN only.",
+                "description": "ADMIN only. Refused while leave requests use the type.",
                 "parameters": [
                     {
                         "$ref": "#/components/parameters/Id"
@@ -2185,6 +2195,25 @@
                                         "value": {
                                             "error": {
                                                 "message": "Leave type not found."
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflicts with existing data.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                "examples": {
+                                    "inUse": {
+                                        "value": {
+                                            "error": {
+                                                "message": "This leave type is used by leave requests."
                                             }
                                         }
                                     }
@@ -2565,6 +2594,529 @@
                                         "value": {
                                             "error": {
                                                 "message": "This holiday group still has holidays."
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/InternalError"
+                    }
+                }
+            }
+        },
+        "/api/v1/leave-requests": {
+            "get": {
+                "tags": [
+                    "Leave requests"
+                ],
+                "summary": "List leave requests",
+                "description": "ADMIN: all. MANAGER: their own and their department's. EMPLOYEE: their own.",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/LeaveRequest"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/InternalError"
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Leave requests"
+                ],
+                "summary": "Request leave",
+                "description": "For the signed-in user. The server counts totalDays (working days only) and starts the request as PENDING. userId, totalDays and status in the body are ignored.",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/LeaveRequestInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/LeaveRequest"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/BadRequest"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "409": {
+                        "description": "Overlaps a pending or approved request of yours.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                "examples": {
+                                    "overlap": {
+                                        "value": {
+                                            "error": {
+                                                "message": "These dates overlap your leave request with id 1."
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/PayloadTooLarge"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/UnsupportedMediaType"
+                    },
+                    "422": {
+                        "description": "Invalid input.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                "examples": {
+                                    "noWorkingDays": {
+                                        "value": {
+                                            "error": {
+                                                "message": "Validation failed.",
+                                                "fields": {
+                                                    "endDate": "The period contains no working days."
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "range": {
+                                        "value": {
+                                            "error": {
+                                                "message": "Validation failed.",
+                                                "fields": {
+                                                    "endDate": "Must not be before startDate."
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "leaveType": {
+                                        "value": {
+                                            "error": {
+                                                "message": "Validation failed.",
+                                                "fields": {
+                                                    "leaveTypeId": "No leave type with this id exists."
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/InternalError"
+                    }
+                }
+            }
+        },
+        "/api/v1/leave-requests/{id}": {
+            "get": {
+                "tags": [
+                    "Leave requests"
+                ],
+                "summary": "Get a leave request",
+                "description": "Your own, or one you may decide.",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Id"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/LeaveRequest"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "description": "Not allowed. The answer does not say whether the request exists.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                "examples": {
+                                    "forbidden": {
+                                        "value": {
+                                            "error": {
+                                                "message": "You do not have permission to do this."
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Only an ADMIN is told; others get 403.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                "examples": {
+                                    "missing": {
+                                        "value": {
+                                            "error": {
+                                                "message": "Leave request not found."
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/InternalError"
+                    }
+                }
+            }
+        },
+        "/api/v1/leave-requests/{id}/approve": {
+            "post": {
+                "tags": [
+                    "Leave requests"
+                ],
+                "summary": "Approve a leave request",
+                "description": "ADMIN: any request. MANAGER: requests from the department they manage. Nobody may decide their own. No request body.",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Id"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Approved",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/LeaveRequest"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "description": "Not allowed. The answer does not say whether the request exists.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                "examples": {
+                                    "forbidden": {
+                                        "value": {
+                                            "error": {
+                                                "message": "You do not have permission to do this."
+                                            }
+                                        }
+                                    },
+                                    "own": {
+                                        "value": {
+                                            "error": {
+                                                "message": "You cannot approve or reject your own leave request."
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Only an ADMIN is told; others get 403.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                "examples": {
+                                    "missing": {
+                                        "value": {
+                                            "error": {
+                                                "message": "Leave request not found."
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "No longer pending.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                "examples": {
+                                    "decided": {
+                                        "value": {
+                                            "error": {
+                                                "message": "Only a pending leave request can be approved or rejected."
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/InternalError"
+                    }
+                }
+            }
+        },
+        "/api/v1/leave-requests/{id}/reject": {
+            "post": {
+                "tags": [
+                    "Leave requests"
+                ],
+                "summary": "Reject a leave request",
+                "description": "ADMIN: any request. MANAGER: requests from the department they manage. Nobody may decide their own. No request body.",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Id"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Rejected",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/LeaveRequest"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "description": "Not allowed. The answer does not say whether the request exists.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                "examples": {
+                                    "forbidden": {
+                                        "value": {
+                                            "error": {
+                                                "message": "You do not have permission to do this."
+                                            }
+                                        }
+                                    },
+                                    "own": {
+                                        "value": {
+                                            "error": {
+                                                "message": "You cannot approve or reject your own leave request."
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Only an ADMIN is told; others get 403.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                "examples": {
+                                    "missing": {
+                                        "value": {
+                                            "error": {
+                                                "message": "Leave request not found."
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "No longer pending.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                "examples": {
+                                    "decided": {
+                                        "value": {
+                                            "error": {
+                                                "message": "Only a pending leave request can be approved or rejected."
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/InternalError"
+                    }
+                }
+            }
+        },
+        "/api/v1/leave-requests/{id}/cancel": {
+            "post": {
+                "tags": [
+                    "Leave requests"
+                ],
+                "summary": "Cancel a leave request",
+                "description": "Only the requester, and only while PENDING. No request body.",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Id"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Cancelled",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/LeaveRequest"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "description": "Not allowed. The answer does not say whether the request exists.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                "examples": {
+                                    "forbidden": {
+                                        "value": {
+                                            "error": {
+                                                "message": "You do not have permission to do this."
+                                            }
+                                        }
+                                    },
+                                    "notRequester": {
+                                        "value": {
+                                            "error": {
+                                                "message": "Only the requester can cancel a leave request."
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Only an ADMIN is told; others get 403.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                "examples": {
+                                    "missing": {
+                                        "value": {
+                                            "error": {
+                                                "message": "Leave request not found."
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "No longer pending.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                "examples": {
+                                    "decided": {
+                                        "value": {
+                                            "error": {
+                                                "message": "Only a pending leave request can be cancelled."
                                             }
                                         }
                                     }
@@ -3358,6 +3910,97 @@
                 "required": [
                     "name",
                     "year"
+                ]
+            },
+            "LeaveRequest": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "example": 1
+                    },
+                    "userId": {
+                        "type": "integer",
+                        "example": 3
+                    },
+                    "leaveTypeId": {
+                        "type": "integer",
+                        "example": 1
+                    },
+                    "startDate": {
+                        "type": "string",
+                        "format": "date",
+                        "example": "2027-05-07"
+                    },
+                    "endDate": {
+                        "type": "string",
+                        "format": "date",
+                        "example": "2027-05-10",
+                        "description": "Not before startDate; at most 366 days in all."
+                    },
+                    "reason": {
+                        "type": "string",
+                        "maxLength": 500,
+                        "example": "Family trip"
+                    },
+                    "totalDays": {
+                        "type": "integer",
+                        "example": 2,
+                        "description": "Working days: not weekends or public holidays. Fixed when the request is made."
+                    },
+                    "status": {
+                        "type": "string",
+                        "enum": [
+                            "PENDING",
+                            "APPROVED",
+                            "REJECTED",
+                            "CANCELLED"
+                        ],
+                        "example": "PENDING"
+                    },
+                    "approveBy": {
+                        "type": "integer",
+                        "nullable": true,
+                        "example": null,
+                        "description": "Who approved or rejected it."
+                    },
+                    "approveAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true,
+                        "example": null
+                    }
+                }
+            },
+            "LeaveRequestInput": {
+                "type": "object",
+                "properties": {
+                    "leaveTypeId": {
+                        "type": "integer",
+                        "example": 1
+                    },
+                    "startDate": {
+                        "type": "string",
+                        "format": "date",
+                        "example": "2027-05-07"
+                    },
+                    "endDate": {
+                        "type": "string",
+                        "format": "date",
+                        "example": "2027-05-10",
+                        "description": "Not before startDate; at most 366 days in all."
+                    },
+                    "reason": {
+                        "type": "string",
+                        "maxLength": 500,
+                        "example": "Family trip"
+                    }
+                },
+                "required": [
+                    "leaveTypeId",
+                    "startDate",
+                    "endDate",
+                    "reason"
                 ]
             }
         }

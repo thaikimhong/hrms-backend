@@ -14,7 +14,7 @@ All responses are JSON. Data is stored in JSON files for now; MySQL is planned. 
 | Authentication and role-based access | Done |
 | Swagger UI / OpenAPI | Done |
 | Holiday groups, holidays and leave types | Done |
-| Leave requests | Not started |
+| Leave requests (request, approve, reject, cancel) | Done |
 | Login rate limiting, last-administrator protection | Done |
 | CORS | Not started |
 | MySQL storage | Not started |
@@ -156,6 +156,10 @@ Paths are relative to the base URL above. Every endpoint is under `/api/v1`; pat
 | POST, PUT, DELETE | `/api/v1/holidays[/{id}]` | ADMIN |
 | GET | `/api/v1/leave-types`, `/api/v1/leave-types/{id}` | signed in |
 | POST, PUT, DELETE | `/api/v1/leave-types[/{id}]` | ADMIN |
+| GET | `/api/v1/leave-requests`, `/api/v1/leave-requests/{id}` | signed in, scoped by role |
+| POST | `/api/v1/leave-requests` | signed in |
+| POST | `/api/v1/leave-requests/{id}/cancel` | the requester |
+| POST | `/api/v1/leave-requests/{id}/approve`, `.../reject` | ADMIN, MANAGER |
 | GET | `/api/v1/users` | ADMIN, MANAGER |
 | GET | `/api/v1/users/{id}` | see below |
 | POST, PUT, DELETE | `/api/v1/users[/{id}]` | ADMIN |
@@ -182,6 +186,7 @@ Send `Content-Type: application/json`. `PUT` replaces the whole resource, so omi
 | Holiday group | `name` (max 100), `year` (integer, four digits) | `description` (max 500) |
 | Holiday | `holidayGroupId`, `name` (max 100), `fromDate`, `toDate` (`YYYY-MM-DD`) | `description` (max 500) |
 | Leave type | `name` (max 100), `isPaid`, `requiresApproval` | `description` (max 500) |
+| Leave request | `leaveTypeId`, `startDate`, `endDate` (`YYYY-MM-DD`), `reason` (max 500) | |
 
 Passwords need at least 8 characters with a letter and a digit, and at most 72 bytes.
 
@@ -239,6 +244,45 @@ A name that is already used, or dates that overlap, answer 409:
 ```json
 {"error": {"message": "These dates overlap the holiday with id 1."}}
 ```
+
+### Leave requests
+
+`POST /api/v1/leave-requests` for the signed-in user:
+
+```json
+{"leaveTypeId": 1, "startDate": "2027-05-07", "endDate": "2027-05-10", "reason": "Family trip"}
+```
+
+answers 201. Friday to Monday is two working days:
+
+```json
+{"data": {"id": 1, "userId": 3, "leaveTypeId": 1, "startDate": "2027-05-07", "endDate": "2027-05-10", "totalDays": 2, "reason": "Family trip", "status": "PENDING", "approveBy": null, "approveAt": null}}
+```
+
+**Workflow.** `PENDING` becomes `APPROVED`, `REJECTED` or `CANCELLED`. Those are final; a second decision answers 409. `approve`, `reject` and `cancel` take no body.
+
+**Working days.** `totalDays` counts the days from `startDate` to `endDate`, both included, except Saturdays, Sundays and public holidays of any holiday group. A holiday on a weekend is not subtracted twice. The server calculates it once, when the request is made; later holiday changes do not alter it.
+
+**Who may do what.**
+
+| | ADMIN | MANAGER | EMPLOYEE |
+|---|---|---|---|
+| Create | own | own | own |
+| View | all | own and department | own |
+| Approve, reject | anyone's but their own | department, not their own | no |
+| Cancel | own | own | own |
+
+"Department" means the department whose `managerId` is the manager, and whose member the requester is now.
+
+**Other rules** (not defined by the ERD):
+
+- A period with no working days is refused, as is one longer than 366 days.
+- Pending and approved requests of one employee may not overlap. Rejected and cancelled ones free their dates.
+- Past dates are allowed, for example for sick leave reported afterwards.
+- A manager's own request can only be decided by an ADMIN. An only ADMIN's own request cannot be decided.
+- `requiresApproval` on the leave type is not used yet: every request starts as `PENDING`.
+- There are no leave balances or entitlements.
+- A leave type, or a user, that a leave request refers to cannot be deleted.
 
 ### Responses
 
