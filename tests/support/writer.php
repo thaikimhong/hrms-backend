@@ -1,0 +1,89 @@
+<?php
+
+/** Usage: php writer.php <start-file> create|update|unique|approve|throttle|holiday|leave-type|holiday-move|leave-request <writer-number> <times> */
+
+declare(strict_types=1);
+
+use App\Core\Auth\AuthenticatedUser;
+use App\Core\Auth\TooManyAttemptsException;
+use App\Core\Autoloader;
+use App\Core\Storage\ConflictException;
+use App\Modules\Auth\Services\LoginThrottle;
+use App\Modules\Holiday\Services\HolidayService;
+use App\Modules\LeaveRequest\Services\LeaveRequestService;
+use App\Modules\LeaveType\Services\LeaveTypeService;
+
+if (PHP_SAPI !== 'cli') {
+    exit;
+}
+
+require dirname(__DIR__, 2) . '/src/Core/Autoloader.php';
+Autoloader::register('App\\', dirname(__DIR__, 2) . '/src');
+require __DIR__ . '/database.php';
+
+[, $startFile, $mode, $writer, $times] = $argv;
+
+// Wait, so that all writers begin at the same moment.
+while (!file_exists($startFile)) {
+    usleep(1000);
+    clearstatcache();
+}
+
+for ($i = 1; $i <= (int) $times; $i++) {
+    if ($mode === 'throttle') {
+        $repositories = repositories();
+        try {
+            (new LoginThrottle($repositories->loginAttempts(), $repositories->integrityLock()))
+                ->attempt('a@example.com', '192.0.2.1');
+            echo 'won ';
+        } catch (TooManyAttemptsException) {
+            echo 'lost ';
+        }
+    } elseif (in_array($mode, ['holiday', 'leave-type', 'holiday-move', 'leave-request'], true)) {
+        $repositories = repositories();
+        $holidays = new HolidayService($repositories->holidays(), $repositories->holidayGroups(), $repositories->integrityLock());
+        $holiday = static fn (string $name, string $from, string $to): array =>
+            ['holidayGroupId' => 1, 'name' => $name, 'fromDate' => $from, 'toDate' => $to];
+        $leaveTypes = new LeaveTypeService($repositories->leaveTypes(), $repositories->integrityLock(), $repositories->leaveRequests());
+        $leaveRequests = new LeaveRequestService(
+            $repositories->leaveRequests(), $repositories->users(), $repositories->departments(),
+            $repositories->leaveTypes(), $repositories->holidays(), $repositories->integrityLock(),
+        );
+        try {
+            match ($mode) {
+                // Ten-day blocks: the writers' ranges differ but all overlap. Names differ only in case.
+                'holiday' => $holidays->create($holiday(
+                    "Writer $writer",
+                    sprintf('2027-%02d-%02d', $i, $writer),
+                    sprintf('2027-%02d-%02d', $i, $writer + 6),
+                )),
+                'leave-type' => $leaveTypes->create([
+                    'name' => ($writer % 2 === 0 ? 'TYPE ' : 'type ') . $i, 'isPaid' => true, 'requiresApproval' => true,
+                ]),
+                // Five weeks of one employee. The writers' periods differ but all overlap.
+                'leave-request' => $leaveRequests->create(new AuthenticatedUser(1, 'EMPLOYEE', 0), [
+                    'leaveTypeId' => 1,
+                    'startDate' => sprintf('2027-%02d-%02d', $i, $writer),
+                    'endDate' => sprintf('2027-%02d-%02d', $i, $writer + 9),
+                    'reason' => 'Race',
+                ]),
+                // Each writer moves its own holiday to the dates the others want.
+                'holiday-move' => $holidays->replace((int) $writer, $holiday('Moved', '2027-12-30', '2027-12-31')),
+            };
+            echo 'won ';
+        } catch (ConflictException) {
+            echo 'lost ';
+        }
+    } else {
+        // Every writer attempts the same thing; only one may succeed.
+        $departments = repositories()->departments();
+        try {
+            $mode === 'unique'
+                ? $departments->create(['name' => "Unique $i", 'managerId' => null])
+                : $departments->updateIfMatches($i, ['name' => "New $i"], ['name' => "Done $i by $writer"]);
+            echo 'won ';
+        } catch (ConflictException) {
+            echo 'lost ';
+        }
+    }
+}
