@@ -9,7 +9,7 @@ use App\Modules\Repositories;
 function registeredRoutes(): array
 {
     $router = new Router();
-    (require dirname(__DIR__) . '/routes/api.php')($router, repositories(tempStorage()));
+    (require dirname(__DIR__) . '/routes/api.php')($router, freshRepositories());
 
     return array_map(
         static fn (string $route): array => explode(' ', str_replace('{id}', '1', $route), 2),

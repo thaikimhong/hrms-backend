@@ -12,7 +12,7 @@ use App\Core\Router;
 use App\Modules\Repositories;
 use App\Modules\Role\RoleSeeder;
 
-/** A new folder name, for JSON files and the race tests' signals. The database is left as it is. */
+/** A new folder name for the race tests' signals. The database is left as it is. */
 function signalFolder(): string
 {
     static $folders = [];
@@ -32,12 +32,20 @@ function signalFolder(): string
     return $folders[] = dirname(__DIR__) . '/storage/test-' . bin2hex(random_bytes(6));
 }
 
-/** Fresh storage: an empty folder name and an empty test database. */
-function tempStorage(): string
+/** An empty test database, and a signal folder for a test that starts processes. */
+function freshDatabase(): string
 {
     resetDatabase();
 
     return signalFolder();
+}
+
+/** An empty test database, and the repositories on it. */
+function freshRepositories(): Repositories
+{
+    resetDatabase();
+
+    return repositories();
 }
 
 /** Runs several writer processes at once and waits for all of them. */
@@ -51,7 +59,7 @@ function writeConcurrently(string $folder, string $mode, int $writers, int $time
     $processes = [];
 
     for ($writer = 1; $writer <= $writers; $writer++) {
-        $command = [PHP_BINARY, __DIR__ . '/writer.php', $folder, $start, $mode, (string) $writer, (string) $times];
+        $command = [PHP_BINARY, __DIR__ . '/writer.php', $start, $mode, (string) $writer, (string) $times];
         $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         $processes[] = [$process, $pipes];
     }
@@ -77,14 +85,14 @@ function writeConcurrently(string $folder, string $mode, int $writers, int $time
 require_once __DIR__ . '/ActingAs.php';
 
 /**
- * The real routes on temporary storage. Unless $realAuthentication is set, every
+ * The real routes on an emptied test database. Unless $realAuthentication is set, every
  * request is made by an ADMIN, without a token.
  *
  * @return array{Closure(string, string, ?array=, ?string=): JsonResponse, Repositories}
  */
 function api(bool $realAuthentication = false): array
 {
-    $repositories = repositories(tempStorage());
+    $repositories = freshRepositories();
     $router = new Router();
     $authentication = $realAuthentication ? null : new ActingAs(new AuthenticatedUser(0, 'ADMIN', 0));
     (require dirname(__DIR__, 2) . '/routes/api.php')($router, $repositories, $authentication);
@@ -196,7 +204,7 @@ function leaveRequestFixture(array $fields): array
 const TEST_PASSWORD = 'correct-horse-1';
 
 /**
- * The real routes with real authentication, on temporary storage.
+ * The real routes with real authentication, on an emptied test database.
  * IT (1): admin 1, manager 2 (assigned), employee 3. HR (2): employee 4.
  *
  * @return array{Closure, Repositories}

@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Core\Storage\JsonRepository;
-use App\Modules\Holiday\HolidayMigrator;
 use App\Modules\Repositories;
 
 /** api() with holiday groups 1 (2027) and 2 (2028). */
@@ -166,8 +164,8 @@ test('holidays: every role can read, only an ADMIN can write', function (): void
 });
 
 test('holidays: concurrent creates of overlapping ranges: exactly one wins', function (): void {
-    $folder = tempStorage();
-    $repositories = repositories($folder);
+    $folder = freshDatabase();
+    $repositories = repositories();
     $repositories->holidayGroups()->create(['name' => 'Public', 'year' => 2027, 'description' => null]);
 
     $printed = writeConcurrently($folder, 'holiday', 6, 5);
@@ -177,8 +175,8 @@ test('holidays: concurrent creates of overlapping ranges: exactly one wins', fun
 });
 
 test('holidays: concurrent moves to the same dates: exactly one wins', function (): void {
-    $folder = tempStorage();
-    $repositories = repositories($folder);
+    $folder = freshDatabase();
+    $repositories = repositories();
     $repositories->holidayGroups()->create(['name' => 'Public', 'year' => 2027, 'description' => null]);
     for ($i = 1; $i <= 6; $i++) {
         $repositories->holidays()->create(holidayFixture(['name' => "H$i", 'fromDate' => "2027-01-0$i", 'toDate' => "2027-01-0$i"]));
@@ -192,100 +190,11 @@ test('holidays: concurrent moves to the same dates: exactly one wins', function 
 });
 
 test('race: a holiday created during a move onto the same days is refused', function (): void {
-    $folder = tempStorage();
-    $repositories = repositories($folder);
+    $folder = freshDatabase();
+    $repositories = repositories();
     $repositories->holidayGroups()->create(['name' => 'Public', 'year' => 2027, 'description' => null]);
     $repositories->holidays()->create(holidayFixture(['holidayGroupId' => 1, 'name' => 'Old', 'fromDate' => '2027-01-01', 'toDate' => '2027-01-01']));
 
     assertSame(['move-holiday:ok', 'create-holiday:ConflictException'], race($folder, 'move-holiday', 'create-holiday'));
     assertSame(1, count($repositories->holidays()->findAll()));
-});
-
-/** The JSON files the migration works on. */
-function jsonStorage(string $folder): array
-{
-    return [
-        new JsonRepository('holidays', $folder),
-        new JsonRepository('holiday_groups', $folder, unique: [['name', 'year']]),
-        new App\Core\Storage\FileIntegrityLock($folder),
-    ];
-}
-
-/** Storage as Phase 11 left it: single dates, one id already deleted. */
-function phase11Holidays(): array
-{
-    $storage = jsonStorage(signalFolder());
-    [$holidays] = $storage;
-    $stamp = '2026-12-26T09:00:00+07:00';
-    foreach ([['Gone', '2027-01-01', null], ['ចូលឆ្នាំ', '2027-04-14', 'First day.'], ['Next', '2028-01-01', null]] as [$name, $date, $description]) {
-        $holidays->create(['name' => $name, 'date' => $date, 'description' => $description, 'createdAt' => $stamp, 'updatedAt' => $stamp]);
-    }
-    $holidays->delete(1);
-
-    return [$storage, $stamp];
-}
-
-function migrate(array $storage): int
-{
-    return (new HolidayMigrator(...$storage))->run();
-}
-
-test('migration: old holidays keep their data and get a group per year', function (): void {
-    [$storage, $stamp] = phase11Holidays();
-    [$holidayStore, $groupStore] = $storage;
-    // A group with the migration's name already exists, in another letter case.
-    $groupStore->create(['name' => 'HOLIDAYS 2027', 'year' => 2027, 'description' => null]);
-
-    assertSame(2, migrate($storage));
-
-    $records = $holidayStore->findAll();
-    assertSame([
-        'id' => 2, 'holidayGroupId' => 1, 'name' => 'ចូលឆ្នាំ', 'fromDate' => '2027-04-14', 'toDate' => '2027-04-14',
-        'numberOfDays' => 1, 'description' => 'First day.', 'createdAt' => $stamp, 'updatedAt' => $stamp,
-    ], $records[0]);
-    assertSame([3, 2, '2028-01-01'], [$records[1]['id'], $records[1]['holidayGroupId'], $records[1]['fromDate']]);
-    assertSame(['HOLIDAYS 2027', 'Holidays 2028'], array_column($groupStore->findAll(), 'name'));
-    // Ids are still not reused.
-    assertSame(4, $holidayStore->create(['name' => 'x'])['id']);
-});
-
-test('migration: running it again changes nothing', function (): void {
-    [$storage] = phase11Holidays();
-    [$holidayStore, $groupStore, $lock] = $storage;
-    migrate($storage);
-    $holidays = $holidayStore->findAll();
-    $groups = $groupStore->findAll();
-
-    assertSame(0, migrate($storage));
-    assertSame($holidays, $holidayStore->findAll());
-    assertSame($groups, $groupStore->findAll());
-});
-
-test('migration: an old holiday still blocks its date before it is migrated', function (): void {
-    [$storage] = phase11Holidays();
-    [$holidayStore, $groupStore, $lock] = $storage;
-    $groupStore->create(['name' => 'Public', 'year' => 2027, 'description' => null]);
-    $service = new App\Modules\Holiday\Services\HolidayService($holidayStore, $groupStore, $lock);
-
-    assertThrows(App\Core\Storage\ConflictException::class, fn () => $service->create(holidayBody()));
-});
-
-test('migration: an empty store is left alone', function (): void {
-    $storage = jsonStorage(signalFolder());
-    [, $groupStore] = $storage;
-
-    assertSame(0, migrate($storage));
-    assertSame([], $groupStore->findAll());
-});
-
-test('migration: a rewrite changes nothing if any record fails', function (): void {
-    [$storage] = phase11Holidays();
-    [$holidayStore, $groupStore, $lock] = $storage;
-    $holidays = $holidayStore;
-    $before = $holidays->findAll();
-
-    assertThrows(InvalidArgumentException::class, fn () => $holidays->rewrite(
-        static fn (array $h): array => $h['id'] === 2 ? ['name' => 'ok', 'id' => 2] : ['id' => 9] + $h,
-    ));
-    assertSame($before, $holidays->findAll());
 });

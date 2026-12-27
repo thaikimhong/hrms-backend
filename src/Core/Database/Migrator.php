@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Database;
 
 use PDO;
+use PDOException;
 use RuntimeException;
 
 /**
@@ -12,8 +13,10 @@ use RuntimeException;
  * "migrations" table. Each file returns ['up' => [...], 'down' => [...]] and, if
  * it creates a table that holds data, 'table'.
  *
- * MySQL commits every CREATE and ALTER at once, so a failed run cannot be rolled
- * back as a whole. That is why each file makes one change.
+ * MySQL commits every CREATE and ALTER at once, so a transaction cannot undo
+ * them. That is why each file makes one change. A single statement happens fully
+ * or not at all; if a later statement of a file fails, its 'down' is run. The
+ * files before it stay applied and recorded.
  */
 final class Migrator
 {
@@ -55,9 +58,7 @@ final class Migrator
             $batch = $applied === [] ? 1 : max($applied) + 1;
 
             foreach ($pending as $name => $migration) {
-                foreach ($migration['up'] as $sql) {
-                    $this->pdo()->exec($sql);
-                }
+                $this->apply($migration);
                 $this->pdo()->prepare('INSERT INTO migrations (name, batch) VALUES (?, ?)')->execute([$name, $batch]);
             }
 
@@ -110,6 +111,26 @@ final class Migrator
 
             return $names;
         });
+    }
+
+    /** @param array{up: list<string>, down: list<string>} $migration */
+    private function apply(array $migration): void
+    {
+        foreach ($migration['up'] as $done => $sql) {
+            try {
+                $this->pdo()->exec($sql);
+            } catch (PDOException $e) {
+                // Not after the first statement: there is nothing to undo, and 'down'
+                // could then drop something this file did not create.
+                if ($done > 0) {
+                    foreach ($migration['down'] as $undo) {
+                        $this->pdo()->exec($undo);
+                    }
+                }
+
+                throw $e;
+            }
+        }
     }
 
     /** @return array<string, array{up: list<string>, down: list<string>, table?: string}> */

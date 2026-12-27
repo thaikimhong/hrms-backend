@@ -37,7 +37,7 @@ final class AdminProvisioner
 
     /**
      * The department and position are reused if they exist. The user is checked
-     * by the same rules as any other; nothing is rolled back if a rule fails.
+     * by the same rules as any other; if a rule fails, everything is rolled back.
      *
      * @param array<string, mixed> $profile name, email, password, baseSalary, hireDate, phone
      * @return array<string, mixed> The new user, without the password

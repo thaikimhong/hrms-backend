@@ -313,8 +313,8 @@ test('leave requests: the leave type and users they refer to cannot be deleted',
 /** Storage with user 1 in department 1 and leave type 1, for the race tests. */
 function leaveRaceFolder(): array
 {
-    $folder = tempStorage();
-    $repositories = repositories($folder);
+    $folder = freshDatabase();
+    $repositories = repositories();
     seedRoles($repositories);
     $repositories->departments()->create(['name' => 'IT', 'managerId' => null]);
     $repositories->positions()->create(['name' => 'Developer', 'description' => null, 'departmentId' => 1]);

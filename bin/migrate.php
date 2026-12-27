@@ -8,7 +8,6 @@
 declare(strict_types=1);
 
 use App\Core\Database\Migrator;
-use App\Core\Storage\StorageException;
 
 [, $database] = require __DIR__ . '/common.php';
 
@@ -21,20 +20,15 @@ if (!in_array($options, [[], ['--status'], ['--rollback'], ['--rollback', '--for
 
 $migrator = new Migrator($database, dirname(__DIR__) . '/database/migrations');
 
-try {
-    if ($options === ['--status']) {
-        echo "Database: {$database->name()}\n";
-        foreach ($migrator->status() as $name => $applied) {
-            echo ($applied ? '  applied  ' : '  pending  ') . "$name\n";
-        }
-    } elseif ($options === []) {
-        $done = $migrator->migrate();
-        echo $done === [] ? "Nothing to migrate.\n" : 'Applied: ' . implode(', ', $done) . "\n";
-    } else {
-        $done = $migrator->rollback(in_array('--force', $options, true));
-        echo $done === [] ? "Nothing to roll back.\n" : 'Rolled back: ' . implode(', ', $done) . "\n";
+if ($options === ['--status']) {
+    echo "Database: {$database->name()}\n";
+    foreach ($migrator->status() as $name => $applied) {
+        echo ($applied ? '  applied  ' : '  pending  ') . "$name\n";
     }
-} catch (StorageException | PDOException | RuntimeException $e) {
-    fwrite(STDERR, $e->getMessage() . "\n");
-    exit(1);
+} elseif ($options === []) {
+    $done = $migrator->migrate();
+    echo $done === [] ? "Nothing to migrate.\n" : 'Applied: ' . implode(', ', $done) . "\n";
+} else {
+    $done = $migrator->rollback(in_array('--force', $options, true));
+    echo $done === [] ? "Nothing to roll back.\n" : 'Rolled back: ' . implode(', ', $done) . "\n";
 }

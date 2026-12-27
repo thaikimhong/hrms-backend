@@ -24,7 +24,7 @@ function testDatabase(): Database
 }
 
 /** The repositories on the test database, keeping whatever it holds. */
-function repositories(string $unused = ''): Repositories
+function repositories(): Repositories
 {
     return new Repositories(testDatabase());
 }

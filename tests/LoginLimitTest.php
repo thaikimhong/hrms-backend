@@ -30,7 +30,7 @@ function failLogins(Closure $send, int $times, string $email = 'admin@example.co
  */
 function throttle(int $max = 3, int $window = 100, int $lockout = 200): array
 {
-    $repositories = repositories(tempStorage());
+    $repositories = freshRepositories();
     $time = (object) ['now' => 1000];
     $throttle = new LoginThrottle(
         $repositories->loginAttempts(),
@@ -149,13 +149,13 @@ test('login limit: expired records are cleaned up, a few at a time', function ()
 });
 
 test('login limit: simultaneous attempts cannot get past the limit', function (): void {
-    $folder = tempStorage();
+    $folder = freshDatabase();
     mkdir($folder, 0775, true);
 
     $results = writeConcurrently($folder, 'throttle', writers: 8, times: 3);
 
     assertSame([5, 19], [substr_count($results, 'won'), substr_count($results, 'lost')]);
-    assertSame(5, (repositories($folder))->loginAttempts()->findAll()[0]['failures']);
+    assertSame(5, repositories()->loginAttempts()->findAll()[0]['failures']);
 });
 
 test('login limit: unreadable attempt storage blocks sign-in instead of allowing it', function (): void {

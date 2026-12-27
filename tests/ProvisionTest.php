@@ -13,9 +13,9 @@ const ADMIN_PROFILE = [
 ];
 
 /** @return array{int, string} Exit code and everything printed */
-function runCreateAdmin(string $folder, array $lines): array
+function runCreateAdmin(array $lines): array
 {
-    $command = [PHP_BINARY, dirname(__DIR__) . '/bin/create-admin.php', $folder];
+    $command = [PHP_BINARY, dirname(__DIR__) . '/bin/create-admin.php'];
     $process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
     fwrite($pipes[0], implode("\n", $lines) . "\n");
     fclose($pipes[0]);
@@ -30,37 +30,37 @@ const ADMIN_ANSWERS = [
 ];
 
 test('provisioning: the command creates one ADMIN and refuses a second', function (): void {
-    $folder = tempStorage();
-    [$code, $output] = runCreateAdmin($folder, ADMIN_ANSWERS);
+    resetDatabase();
+    [$code, $output] = runCreateAdmin(ADMIN_ANSWERS);
     assertSame([0, false], [$code, str_contains($output, 'provision-pass-1')]);
 
-    $repositories = repositories($folder);
+    $repositories = repositories();
     $admin = $repositories->users()->findById(1);
     assertSame(['ADMIN', 'ACTIVE'], [$repositories->roles()->findById($admin['roleId'])['name'], $admin['status']]);
     assertSame(true, password_verify('provision-pass-1', $admin['password']));
     assertSame('Human Resources', $repositories->departments()->findById($admin['departmentId'])['name']);
 
-    [$code, $output] = runCreateAdmin($folder, ADMIN_ANSWERS);
+    [$code, $output] = runCreateAdmin(ADMIN_ANSWERS);
     assertSame([1, true], [$code, str_contains($output, 'already exists')]);
     assertSame(1, count($repositories->users()->findAll()));
 });
 
 test('provisioning: bad answers create no user, and a retry reuses what was made', function (): void {
-    $folder = tempStorage();
+    resetDatabase();
     $weak = array_replace(ADMIN_ANSWERS, [2 => 'weak', 3 => 'weak']);
-    [$code, $output] = runCreateAdmin($folder, $weak);
+    [$code, $output] = runCreateAdmin($weak);
     assertSame([1, true], [$code, str_contains($output, 'password:')]);
-    assertSame([1, true], [runCreateAdmin($folder, array_replace(ADMIN_ANSWERS, [3 => 'different-1']))[0], true]);
+    assertSame([1, true], [runCreateAdmin(array_replace(ADMIN_ANSWERS, [3 => 'different-1']))[0], true]);
 
-    $repositories = repositories($folder);
+    $repositories = repositories();
     assertSame([], $repositories->users()->findAll());
 
-    assertSame(0, runCreateAdmin($folder, ADMIN_ANSWERS)[0]);
+    assertSame(0, runCreateAdmin(ADMIN_ANSWERS)[0]);
     assertSame([1, 1], [count($repositories->departments()->findAll()), count($repositories->positions()->findAll())]);
 });
 
 test('provisioning: a terminated ADMIN does not block a new one', function (): void {
-    $repositories = repositories(tempStorage());
+    $repositories = freshRepositories();
     $provisioner = AdminProvisionerFactory::create($repositories);
     $provisioner->create(ADMIN_PROFILE, 'HR', 'Admin');
 
@@ -74,11 +74,11 @@ test('provisioning: a terminated ADMIN does not block a new one', function (): v
 });
 
 test('provisioning: two simultaneous runs create one ADMIN', function (): void {
-    $folder = tempStorage();
+    resetDatabase();
     $processes = [];
 
     foreach (['one@example.com', 'two@example.com'] as $email) {
-        $command = [PHP_BINARY, dirname(__DIR__) . '/bin/create-admin.php', $folder];
+        $command = [PHP_BINARY, dirname(__DIR__) . '/bin/create-admin.php'];
         $process = proc_open($command, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         $processes[] = [$process, $pipes, array_replace(ADMIN_ANSWERS, [1 => $email])];
     }
@@ -97,7 +97,7 @@ test('provisioning: two simultaneous runs create one ADMIN', function (): void {
 
     sort($codes);
     assertSame([0, 1], $codes);
-    assertSame(1, count((repositories($folder))->users()->findAll()));
+    assertSame(1, count(repositories()->users()->findAll()));
 });
 
 test('provisioning: the new administrator can sign in', function (): void {
@@ -112,9 +112,9 @@ test('provisioning: the new administrator can sign in', function (): void {
 });
 
 test('seeding: the command can be repeated and changes nothing the second time', function (): void {
-    $folder = tempStorage();
+    resetDatabase();
     $run = static fn (): string => (string) shell_exec(
-        escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/bin/seed.php') . ' ' . escapeshellarg($folder),
+        escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/bin/seed.php'),
     );
 
     assertSame(true, str_contains($run(), 'Created roles: ADMIN, MANAGER, EMPLOYEE'));
@@ -125,7 +125,7 @@ test('seeding: the command can be repeated and changes nothing the second time',
 });
 
 test('provisioning: existing departments, positions and users are left alone', function (): void {
-    $repositories = repositories(tempStorage());
+    $repositories = freshRepositories();
     seedRoles($repositories);
     $repositories->departments()->create(['name' => 'Human Resources', 'managerId' => null]);
     $repositories->positions()->create(['name' => 'Clerk', 'description' => 'Existing', 'departmentId' => 1]);
@@ -139,10 +139,31 @@ test('provisioning: existing departments, positions and users are left alone', f
 });
 
 test('provisioning: the command can recover access when no admin is ACTIVE', function (): void {
-    $folder = tempStorage();
-    assertSame(0, runCreateAdmin($folder, ADMIN_ANSWERS)[0]);
+    resetDatabase();
+    assertSame(0, runCreateAdmin(ADMIN_ANSWERS)[0]);
     // Only possible by editing the data: the API refuses it.
-    (repositories($folder))->users()->update(1, ['status' => 'PROBATION']);
+    repositories()->users()->update(1, ['status' => 'PROBATION']);
 
-    assertSame(0, runCreateAdmin($folder, array_replace(ADMIN_ANSWERS, [1 => 'recovery@example.com']))[0]);
+    assertSame(0, runCreateAdmin(array_replace(ADMIN_ANSWERS, [1 => 'recovery@example.com']))[0]);
+});
+
+test('provisioning: a refused administrator leaves no department, position or role behind', function (): void {
+    $repositories = freshRepositories();
+    $provisioner = AdminProvisionerFactory::create($repositories);
+
+    // The name is only checked when the user is created, after everything else.
+    assertThrows(ValidationException::class, fn () => $provisioner->create(['name' => 'R2D2'] + ADMIN_PROFILE, 'HR', 'Admin'));
+    assertSame([[], [], []], [$repositories->roles()->findAll(), $repositories->departments()->findAll(), $repositories->positions()->findAll()]);
+});
+
+test('provisioning: an email that is already used is refused, whatever its letter case', function (): void {
+    $repositories = freshRepositories();
+    seedRoles($repositories);
+    $repositories->departments()->create(['name' => 'IT', 'managerId' => null]);
+    $repositories->positions()->create(['name' => 'Clerk', 'description' => null, 'departmentId' => 1]);
+    $repositories->users()->create(userFixture(['email' => 'first@example.com']));
+
+    [$code, $output] = runCreateAdmin(array_replace(ADMIN_ANSWERS, [1 => 'FIRST@example.com']));
+    assertSame([1, true, false], [$code, str_contains($output, 'email'), str_contains($output, 'provision-pass-1')]);
+    assertSame([1, 1], [count($repositories->users()->findAll()), count($repositories->departments()->findAll())]);
 });

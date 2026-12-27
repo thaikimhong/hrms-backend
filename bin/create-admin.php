@@ -9,6 +9,7 @@
 declare(strict_types=1);
 
 use App\Core\Storage\ConflictException;
+use App\Core\Storage\DuplicateValueException;
 use App\Core\Validation\Rule;
 use App\Core\Validation\ValidationException;
 use App\Core\Validation\Validator;
@@ -112,6 +113,11 @@ try {
 } catch (ValidationException $e) {
     foreach ($e->errors as $field => $problem) {
         fwrite(STDERR, "$field: $problem\n");
+    }
+    exit(1);
+} catch (DuplicateValueException $e) {
+    foreach ($e->fields as $field) {
+        fwrite(STDERR, "$field: This value is already in use.\n");
     }
     exit(1);
 } catch (ConflictException $e) {

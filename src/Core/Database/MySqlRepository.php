@@ -16,8 +16,8 @@ use PDOException;
 use PDOStatement;
 
 /**
- * Keeps one collection in one table. It returns records with the same PHP types as
- * JsonRepository did, so services do not know which storage they use.
+ * Keeps one collection in one table. It converts between the column types and the
+ * PHP types of a record, so services never see how a value is stored.
  *
  * Table and column names come only from the definition given in code; every value
  * is sent as a parameter of a prepared statement.

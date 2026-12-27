@@ -211,7 +211,7 @@ test('users: the error log does not record arguments such as passwords', functio
     $code = 'require $argv[1]; App\Core\Autoloader::register("App\\\\", dirname($argv[1], 2));'
         . ' App\Core\ErrorHandler::register($argv[2]);'
         . ' (function (string $password) { throw new RuntimeException("boom"); })("top-secret");';
-    $folder = tempStorage();
+    $folder = freshDatabase();
     $command = [PHP_BINARY, '-r', $code, '--', dirname(__DIR__) . '/src/Core/Autoloader.php', "$folder/app.log"];
     proc_close(proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes));
 

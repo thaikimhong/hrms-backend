@@ -70,8 +70,8 @@ test('last admin: with two active admins, one can be demoted, terminated or dele
 test('race: two admins cannot remove each other at the same moment', function (): void {
     foreach (['demote', 'terminate', 'delete'] as $first) {
         foreach (['demote', 'terminate', 'delete'] as $second) {
-            $folder = tempStorage();
-            $repositories = repositories($folder);
+            $folder = freshDatabase();
+            $repositories = repositories();
             seedRoles($repositories);
             $repositories->departments()->create(['name' => 'IT', 'managerId' => null]);
             $repositories->positions()->create(['name' => 'Developer', 'description' => null, 'departmentId' => 1]);

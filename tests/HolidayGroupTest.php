@@ -120,8 +120,8 @@ test('holiday groups: every role can read, only an ADMIN can write', function ()
 /** A storage folder with group 1 for 2027, for the race tests. */
 function holidayRaceFolder(): array
 {
-    $folder = tempStorage();
-    $repositories = repositories($folder);
+    $folder = freshDatabase();
+    $repositories = repositories();
     $repositories->holidayGroups()->create(['name' => 'Public', 'year' => 2027, 'description' => null]);
 
     return [$folder, $repositories];

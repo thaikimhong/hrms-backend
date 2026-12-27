@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Core\Storage\FileIntegrityLock;
+use App\Core\Database\Database;
 
 /** api() with departments 1 "IT" and 2 "HR". */
 function positionApi(): array
@@ -111,16 +111,16 @@ test('positions: block deleting their department', function (): void {
 });
 
 test('integrity lock returns results, allows nesting and is released after an exception', function (): void {
-    $folder = tempStorage();
-    $lock = new FileIntegrityLock($folder);
+    $lock = freshRepositories()->integrityLock();
 
     assertSame(2, $lock->run(fn () => $lock->run(fn () => 2)));
     assertThrows(RuntimeException::class, fn () => $lock->run(fn () => throw new RuntimeException('boom')));
 
-    // A separate handle can take the lock without waiting.
-    $handle = fopen("$folder/_integrity.lock", 'c');
-    assertSame(true, flock($handle, LOCK_EX | LOCK_NB));
-    fclose($handle);
+    // A separate connection can take the lock without waiting.
+    $other = (new Database((require dirname(__DIR__) . '/config/app.php')['database']))->pdo();
+    $other->beginTransaction();
+    assertSame(1, (int) $other->query('SELECT id FROM IntegrityLock WHERE id = 1 FOR UPDATE NOWAIT')->fetchColumn());
+    $other->rollBack();
 });
 
 test('race: a position created during a department delete is refused', function (): void {

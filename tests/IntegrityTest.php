@@ -1,100 +1,89 @@
 <?php
 
+/** The rules every repository keeps: unique values and conditional updates. */
+
 declare(strict_types=1);
 
 use App\Core\Storage\ConflictException;
 use App\Core\Storage\DuplicateValueException;
-use App\Core\Storage\JsonRepository;
+use App\Core\Storage\RepositoryInterface;
 
 // Helpers are in support/helpers.php.
 
-function uniqueRepository(array $unique = ['email']): JsonRepository
+/** Departments have two unique fields: name, and managerId, which may be null. */
+function emptyDepartments(): RepositoryInterface
 {
-    return new JsonRepository('items', tempStorage(), $unique);
+    return freshRepositories()->departments();
 }
 
 test('a duplicate value cannot be created, ignoring letter case', function (): void {
-    $repository = uniqueRepository();
-    $repository->create(['email' => 'John@example.com']);
+    $departments = emptyDepartments();
+    $departments->create(['name' => 'Sales', 'managerId' => null]);
 
-    $e = assertThrows(DuplicateValueException::class, fn () => $repository->create(['email' => 'john@EXAMPLE.com']));
-    assertSame(['email'], $e->fields);
-    assertSame(1, count($repository->findAll()));
-    // A refused create does not use up an id.
-    assertSame(2, $repository->create(['email' => 'other@example.com'])['id']);
+    $e = assertThrows(DuplicateValueException::class, fn () => $departments->create(['name' => 'SALES', 'managerId' => null]));
+    assertSame(['name'], $e->fields);
+    assertSame(1, count($departments->findAll()));
 });
 
-test('null and missing values do not count as duplicates', function (): void {
-    $repository = uniqueRepository();
-    $repository->create(['email' => null]);
-    $repository->create(['email' => null]);
-    $repository->create(['name' => 'x']);
+test('null values do not count as duplicates', function (): void {
+    $departments = emptyDepartments();
+    $departments->create(['name' => 'A', 'managerId' => null]);
+    $departments->create(['name' => 'B', 'managerId' => null]);
 
-    assertSame(3, count($repository->findAll()));
+    assertSame(2, count($departments->findAll()));
 });
 
 test('an update cannot take another record\'s value, but may keep its own', function (): void {
-    $repository = uniqueRepository();
-    $repository->create(['email' => 'a@example.com']);
-    $repository->create(['email' => 'b@example.com']);
-    $before = $repository->findAll();
+    $departments = emptyDepartments();
+    $departments->create(['name' => 'Sales', 'managerId' => null]);
+    $departments->create(['name' => 'Legal', 'managerId' => null]);
+    $before = $departments->findAll();
 
-    assertThrows(DuplicateValueException::class, fn () => $repository->update(2, ['email' => 'A@example.com']));
-    assertThrows(DuplicateValueException::class, fn () => $repository->updateIfMatches(2, ['email' => 'b@example.com'], ['email' => 'a@example.com']));
-    assertSame($before, $repository->findAll());
-    assertSame('A@example.com', $repository->update(1, ['email' => 'A@example.com'])['email']);
+    assertThrows(DuplicateValueException::class, fn () => $departments->update(2, ['name' => 'sales']));
+    assertThrows(DuplicateValueException::class, fn () => $departments->updateIfMatches(2, ['name' => 'Legal'], ['name' => 'Sales']));
+    assertSame($before, $departments->findAll());
+    assertSame('SALES', $departments->update(1, ['name' => 'SALES'])['name']);
 });
 
 test('fields can be unique in combination', function (): void {
-    $repository = uniqueRepository([['departmentId', 'name']]);
-    $repository->create(['departmentId' => 1, 'name' => 'Clerk']);
-    $repository->create(['departmentId' => 2, 'name' => 'Clerk']);
+    $repositories = freshRepositories();
+    $repositories->departments()->create(['name' => 'IT', 'managerId' => null]);
+    $repositories->departments()->create(['name' => 'HR', 'managerId' => null]);
+    $positions = $repositories->positions();
+    $positions->create(['name' => 'Clerk', 'description' => null, 'departmentId' => 1]);
+    $positions->create(['name' => 'Clerk', 'description' => null, 'departmentId' => 2]);
 
-    $e = assertThrows(DuplicateValueException::class, fn () => $repository->create(['departmentId' => 1, 'name' => 'clerk']));
+    $e = assertThrows(DuplicateValueException::class, fn () => $positions->create(['name' => 'clerk', 'description' => null, 'departmentId' => 1]));
     assertSame(['departmentId', 'name'], $e->fields);
 });
 
-test('a conditional update succeeds when the values match', function (): void {
-    $repository = uniqueRepository();
-    $repository->create(['status' => 'NEW', 'owner' => null]);
-
-    $record = $repository->updateIfMatches(1, ['status' => 'NEW', 'owner' => null], ['status' => 'DONE']);
-    assertSame('DONE', $record['status']);
-    assertSame($record, $repository->findById(1));
-    assertSame(null, $repository->updateIfMatches(99, ['status' => 'NEW'], ['status' => 'DONE']));
-});
-
 test('a conditional update changes nothing when a value differs', function (): void {
-    $repository = uniqueRepository();
-    $repository->create(['status' => 'DONE', 'count' => 1]);
+    $departments = emptyDepartments();
+    $departments->create(['name' => 'Sales', 'managerId' => null]);
 
-    foreach ([['status' => 'NEW'], ['status' => 'done'], ['count' => '1'], ['status' => 'DONE', 'count' => 2]] as $expected) {
-        assertThrows(ConflictException::class, fn () => $repository->updateIfMatches(1, $expected, ['status' => 'X']));
+    foreach ([['name' => 'Legal'], ['name' => 'sales'], ['managerId' => 1], ['name' => 'Sales', 'managerId' => 1]] as $expected) {
+        assertThrows(ConflictException::class, fn () => $departments->updateIfMatches(1, $expected, ['name' => 'X']));
     }
 
-    assertSame('DONE', $repository->findById(1)['status']);
-    assertThrows(InvalidArgumentException::class, fn () => $repository->updateIfMatches(1, [], ['status' => 'X']));
+    assertSame('Sales', $departments->findById(1)['name']);
+    assertThrows(InvalidArgumentException::class, fn () => $departments->updateIfMatches(1, [], ['name' => 'X']));
 });
 
 test('concurrent creates of the same value: exactly one wins', function (): void {
-    $folder = tempStorage();
-    mkdir($folder, 0775, true);
+    $folder = freshDatabase();
     $printed = writeConcurrently($folder, 'unique', 8, 10);
 
-    assertSame(10, substr_count($printed, 'won'));
-    assertSame(70, substr_count($printed, 'lost'));
-    assertSame(10, count((new JsonRepository('items', $folder))->findAll()));
+    assertSame([10, 70], [substr_count($printed, 'won'), substr_count($printed, 'lost')]);
+    assertSame(10, count(repositories()->departments()->findAll()));
 });
 
 test('concurrent conditional updates: exactly one wins', function (): void {
-    $folder = tempStorage();
-    $repository = new JsonRepository('items', $folder);
-    for ($i = 0; $i < 10; $i++) {
-        $repository->create(['status' => 'NEW']);
+    $folder = freshDatabase();
+    for ($i = 1; $i <= 10; $i++) {
+        repositories()->departments()->create(['name' => "New $i", 'managerId' => null]);
     }
 
     $printed = writeConcurrently($folder, 'approve', 8, 10);
 
-    assertSame(10, substr_count($printed, 'won'));
-    assertSame(70, substr_count($printed, 'lost'));
+    assertSame([10, 70], [substr_count($printed, 'won'), substr_count($printed, 'lost')]);
 });

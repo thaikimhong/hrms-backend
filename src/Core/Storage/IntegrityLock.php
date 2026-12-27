@@ -13,7 +13,7 @@ use Closure;
  * The protocol only works if every writer follows it: any code that creates,
  * moves or deletes a record that others refer to must use this lock.
  *
- * It is not a transaction: nothing is rolled back. Write at most once inside.
+ * The operation is atomic: if it throws, everything it wrote is rolled back.
  */
 interface IntegrityLock
 {

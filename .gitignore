@@ -2,12 +2,8 @@
 .env*
 !.env.example
 
-.claude*
-CLAUDE.md
-
 # Runtime files
 storage/logs/*.log
-storage/data/*
 storage/test-*
-tests/storage/
+
 

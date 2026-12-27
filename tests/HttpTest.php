@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-// Goes through Apache, to check what the in-process tests cannot: real headers,
-// status codes and input. Apache uses the real data folder, so these requests
-// write nothing.
+// Goes over real HTTP, to check what the in-process tests cannot: headers, status
+// codes and input. Apache serves the development database, so requests to it must
+// write nothing. A test that writes starts its own server on the test database.
 
 const BASE_URL = 'http://localhost/human-resource-management-system/public';
 
@@ -12,10 +12,10 @@ const BASE_URL = 'http://localhost/human-resource-management-system/public';
  * @param list<string> $headers
  * @return array{int, array<string, string>, mixed}
  */
-function http(string $method, string $path, array $headers = [], ?string $body = null): array
+function http(string $method, string $path, array $headers = [], ?string $body = null, string $base = BASE_URL): array
 {
     $received = [];
-    $curl = curl_init(BASE_URL . $path);
+    $curl = curl_init($base . $path);
     curl_setopt_array($curl, [
         CURLOPT_CUSTOMREQUEST => $method,
         CURLOPT_HTTPHEADER => $headers,
@@ -65,14 +65,40 @@ test('HTTP: login rejects bad input and unknown accounts', function (): void {
     assertSame(400, http('POST', '/api/v1/auth/login', $json, '{oops')[0]);
     assertSame(415, http('POST', '/api/v1/auth/login', ['Content-Type: text/plain'], 'hello')[0]);
     assertSame(422, http('POST', '/api/v1/auth/login', $json, '{}')[0]);
-
 });
 
-// Apache uses the real data folder: this leaves a temporary login_attempts record,
-// under a new made-up email each run, so that runs cannot lock each other out.
-test('HTTP: repeated wrong passwords are locked out with 429', function (): void {
-    $body = json_encode(['email' => bin2hex(random_bytes(8)) . '@invalid.example', 'password' => 'x']);
-    $attempt = static fn (): array => http('POST', '/api/v1/auth/login', ['Content-Type: application/json'], $body);
+/**
+ * Runs $body against PHP's built-in server. It inherits DB_NAME from this process,
+ * so whatever it writes goes to the test database.
+ *
+ * @param Closure(string): void $body Gets the server's base URL
+ */
+function withTestServer(Closure $body): void
+{
+    resetDatabase();
+    $address = '127.0.0.1:8765';
+    $root = dirname(__DIR__) . '/public';
+    $server = proc_open([PHP_BINARY, '-S', $address, '-t', $root], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+
+    try {
+        for ($waited = 0; ($socket = @fsockopen('127.0.0.1', 8765)) === false; $waited++) {
+            if ($waited > 500) {
+                throw new RuntimeException("The test server did not start on $address.");
+            }
+            usleep(10000);
+        }
+        fclose($socket);
+
+        $body("http://$address");
+    } finally {
+        proc_terminate($server);
+        proc_close($server);
+    }
+}
+
+test('HTTP: repeated wrong passwords are locked out with 429', fn () => withTestServer(function (string $base): void {
+    $body = json_encode(['email' => 'nobody@invalid.example', 'password' => 'x']);
+    $attempt = static fn (): array => http('POST', '/api/v1/auth/login', ['Content-Type: application/json'], $body, $base);
 
     [$status, , $error] = $attempt();
     assertSame([401, 'Invalid email or password.'], [$status, $error['error']['message']]);
@@ -82,13 +108,15 @@ test('HTTP: repeated wrong passwords are locked out with 429', function (): void
 
     [$status, $headers] = $attempt();
     assertSame([429, true], [$status, (int) $headers['retry-after'] > 0]);
-});
+    // The row is in the test database, so the server did not use the development one.
+    assertSame(1, count(repositories()->loginAttempts()->findAll()));
+}));
 
 test('HTTP: responses are not cached, and nothing outside public/ is served', function (): void {
     assertSame('no-store', http('GET', '/api/v1/health')[1]['cache-control']);
 
     // BASE_URL ends in public/, so these go one level up.
-    foreach (['storage/data/roles.json', 'storage/logs/app.log', '.env.example', 'README.md', 'config/app.php', 'tests/run.php'] as $file) {
+    foreach (['database/migrations/001_create_role.php', 'storage/logs/app.log', '.env.example', 'README.md', 'config/app.php', 'tests/run.php'] as $file) {
         assertSame([$file, 403], [$file, http('GET', "/../$file")[0]]);
     }
 });

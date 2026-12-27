@@ -18,6 +18,12 @@ Autoloader::register('App\\', dirname(__DIR__) . '/src');
 // Keeps passwords out of any stack trace printed by an unexpected error.
 ini_set('zend.exception_ignore_args', '1');
 
+// A message instead of a stack trace, e.g. when the database is down.
+set_exception_handler(static function (Throwable $e): void {
+    fwrite(STDERR, $e->getMessage() . "\n");
+    exit(1);
+});
+
 Env::load(dirname(__DIR__) . '/.env');
 $config = require dirname(__DIR__) . '/config/app.php';
 date_default_timezone_set($config['timezone']);

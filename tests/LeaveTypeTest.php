@@ -124,10 +124,10 @@ test('leave types: every role can read, only an ADMIN can write', function (): v
 });
 
 test('leave types: concurrent creates of the same name in any case: exactly one wins', function (): void {
-    $folder = tempStorage();
+    $folder = freshDatabase();
     mkdir($folder, 0775, true);
     $printed = writeConcurrently($folder, 'leave-type', 6, 5);
 
     assertSame([5, 25], [substr_count($printed, 'won'), substr_count($printed, 'lost')]);
-    assertSame(5, count((repositories($folder))->leaveTypes()->findAll()));
+    assertSame(5, count(repositories()->leaveTypes()->findAll()));
 });

@@ -93,13 +93,29 @@ You are set up when the last command prints your profile with `role : ADMIN`.
 | `bin/seed.php` | roles and default leave types (Annual, Sick, Unpaid) |
 | `bin/seed.php --demo` | also sample departments, positions, a 2027 holiday group and holidays; no users |
 
-Migrating never drops or changes a table it did not create: it stops instead. To change the schema, add a new migration; never edit an applied one. MySQL commits each schema statement at once, so keep one change per migration.
+Both seed commands can be repeated: they add what is missing by name and never change an existing record. Demo records that you delete are created again by the next `--demo`.
+
+Migrating never drops or changes a table it did not create: it stops instead. To change the schema, add a new migration; never edit an applied one. MySQL commits each schema statement at once, so keep one change per migration. If a later statement of a file fails, its `down` statements are run and the file stays pending; the files before it stay applied. A run that is killed half way (power loss, closed container) is not cleaned up: check the tables against `--status`.
 
 The tables are those of the ERD (`Role`, `User`, `Department`, `Position`, `HolidayGroup`, `Holiday`, `LeaveType`, `LeaveRequest`), with InnoDB and `utf8mb4_0900_as_ci` (letter case is ignored, accents are not). The application adds `Session`, `LoginAttempt` and `IntegrityLock`, plus `createdAt`/`updatedAt` on holidays and leave types.
 
 To browse the data, connect a client to `127.0.0.1:3307`, database `hrms`. `docker compose down` keeps the data; `docker compose down -v` deletes it.
 
-Data kept in `storage/data/*.json` by earlier versions is not imported.
+### Creating the databases
+
+Nothing to do on a fresh installation: when the volume is first created, MySQL creates `hrms` for the application and `database/docker-init/` creates `hrms_test` for the tests. If `hrms_test` is missing, create it once with the root password from `.env`:
+
+```bash
+docker compose exec hrms-db mysql -uroot -p
+```
+```sql
+CREATE DATABASE hrms_test;
+GRANT ALL PRIVILEGES ON hrms_test.* TO '<DB_USERNAME>'@'%';
+```
+
+The application reads `DB_HOST`, `DB_PORT` (default 3306), `DB_NAME`, `DB_USERNAME` and `DB_PASSWORD`. `docker-compose.yml` sets the host and name, and takes the user and password from `.env`.
+
+Data kept in JSON files by versions before the MySQL one is not imported.
 
 ### Configuration
 
@@ -372,6 +388,8 @@ docker compose exec web php /var/www/html/human-resource-management-system/tests
 ```
 
 The tests use a small built-in runner. They run on a second database, `hrms_test`, which is **emptied** before each test; a database whose name does not end in `_test` is never emptied. It is created together with the volume. The containers must be running, because some tests call Apache, and `hrms` must be migrated. A full run takes about two minutes.
+
+The tests that send real HTTP requests to Apache reach `hrms` but write nothing; the one that needs to write starts its own server on `hrms_test`.
 
 ## Troubleshooting
 

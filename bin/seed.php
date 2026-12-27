@@ -16,6 +16,13 @@ use App\Modules\Role\RoleSeeder;
 
 [, $database] = require __DIR__ . '/common.php';
 
+$options = array_slice($argv, 1);
+
+if (!in_array($options, [[], ['--demo']], true)) {
+    fwrite(STDERR, "Usage: php bin/seed.php [--demo]\n");
+    exit(1);
+}
+
 $repositories = new Repositories($database);
 $lock = $repositories->integrityLock();
 
@@ -29,7 +36,7 @@ $types = (new DefaultLeaveTypes(
 ))->seed();
 echo $types === [] ? "Leave types already exist.\n" : 'Created leave types: ' . implode(', ', $types) . "\n";
 
-if (in_array('--demo', $argv, true)) {
+if ($options === ['--demo']) {
     echo 'Demo records created: ' . (new DemoData($repositories))->seed() . "\n";
 }
 
