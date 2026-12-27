@@ -65,15 +65,11 @@ $reject = static function (string $problem): void {
 };
 
 /** @param list<Rule> $rules Asks until the answer passes them. */
-$askValid = static function (string $field, string $label, array $rules, bool $hidden = false) use ($ask, $reject): string|float {
+$askValid = static function (string $field, string $label, array $rules, bool $hidden = false) use ($ask, $reject): string {
     while (true) {
         $answer = $ask($label, $hidden);
         // Spaces can be part of a password.
         $value = $hidden ? $answer : trim($answer);
-
-        if ($field === 'baseSalary' && is_numeric($value)) {
-            $value = (float) $value;
-        }
 
         try {
             return Validator::validate([$field => $value], [$field => $rules])[$field];
@@ -105,7 +101,6 @@ $department = $askValid('department', 'Department name (created if new)', [
 $position = $askValid('position', 'Position name (created if new)', [
     Rule::required(), Rule::maxLength(PositionService::NAME_MAX_LENGTH),
 ]);
-$profile['baseSalary'] = $askValid('baseSalary', 'Base salary', $rules['baseSalary']);
 $profile['hireDate'] = $askValid('hireDate', 'Hire date (YYYY-MM-DD)', $rules['hireDate']);
 
 try {

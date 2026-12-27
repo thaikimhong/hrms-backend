@@ -41,7 +41,7 @@ test('users: create, list and get never expose the password', function (): void 
     $created = $send('POST', '/api/v1/users', userBody(['name' => '  Sok Dara ']));
     $expected = [
         'id' => 1, 'name' => 'Sok Dara', 'email' => 'dara@example.com', 'phone' => null, 'roleId' => 3,
-        'departmentId' => 1, 'positionId' => 1, 'baseSalary' => 500.0, 'hireDate' => '2026-01-15', 'status' => 'ACTIVE',
+        'departmentId' => 1, 'positionId' => 1, 'hireDate' => '2026-01-15', 'status' => 'ACTIVE',
     ];
 
     assertSame(201, $created->status);
@@ -90,7 +90,7 @@ test('users: invalid input is 422, never echoes the password, and saves nothing'
 
     $empty = $send('POST', '/api/v1/users', []);
     assertSame(
-        ['name', 'email', 'roleId', 'departmentId', 'positionId', 'baseSalary', 'hireDate', 'status', 'password'],
+        ['name', 'email', 'roleId', 'departmentId', 'positionId', 'hireDate', 'status', 'password'],
         array_keys($empty->body['error']['fields']),
     );
 
@@ -99,7 +99,6 @@ test('users: invalid input is 422, never echoes the password, and saves nothing'
         'email' => ['not-an-email', null],
         'password' => ['short1', 'no-digits-here', '123456789', str_repeat('a1', 37), str_repeat('ក', 25), "has\0null-byte", 12345678],
         'phone' => [12, str_repeat('1', 31), '12345', 'call me', '012  345 678'],
-        'baseSalary' => [-1, -0.01, '500', null],
         'hireDate' => ['2026-02-30', 'today'],
         'status' => ['active', 'RETIRED'],
         'roleId' => [99, '1'],
@@ -116,7 +115,7 @@ test('users: invalid input is 422, never echoes the password, and saves nothing'
     }
 
     assertSame([], $send('GET', '/api/v1/users')->body['data']);
-    assertSame(201, $send('POST', '/api/v1/users', userBody(['baseSalary' => 0, 'password' => str_repeat('a1', 36)]))->status);
+    assertSame(201, $send('POST', '/api/v1/users', userBody(['password' => str_repeat('a1', 36)]))->status);
 });
 
 test('users: email is unique ignoring letter case', function (): void {
@@ -333,12 +332,17 @@ test('race: a manager assigned during a termination or demotion is refused', fun
     }
 });
 
-test('users: a salary too large for its column is a validation error, not a server error', function (): void {
+test('users: baseSalary is not part of a user, and its stored value is left alone', function (): void {
     [$send] = userApi();
+    $pdo = testDatabase()->pdo();
+    $stored = static fn (): string => (string) $pdo->query('SELECT baseSalary FROM `User` WHERE id = 1')->fetchColumn();
 
-    $refused = $send('POST', '/api/v1/users', userBody(['baseSalary' => 1e13]));
-    assertSame(422, $refused->status);
-    assertSame(['baseSalary'], array_keys($refused->body['error']['fields']));
-    assertSame(201, $send('POST', '/api/v1/users', userBody(['baseSalary' => 9999999999999.99]))->status);
-    assertSame(9999999999999.99, $send('GET', '/api/v1/users/1')->body['data']['baseSalary']);
+    // Sent by an old client: ignored, like any unknown field.
+    $created = $send('POST', '/api/v1/users', userBody(['baseSalary' => 500]));
+    assertSame([201, false, '0.00'], [$created->status, array_key_exists('baseSalary', $created->body['data']), $stored()]);
+
+    $pdo->exec('UPDATE `User` SET baseSalary = 750 WHERE id = 1');
+    $updated = $send('PUT', '/api/v1/users/1', userBody(['baseSalary' => 1, 'name' => 'Renamed']));
+    assertSame([200, false, '750.00'], [$updated->status, array_key_exists('baseSalary', $updated->body['data']), $stored()]);
+    assertSame(false, array_key_exists('baseSalary', $send('GET', '/api/v1/users/1')->body['data']));
 });

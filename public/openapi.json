@@ -2,7 +2,7 @@
     "openapi": "3.0.3",
     "info": {
         "title": "HRMS API",
-        "version": "0.15.0",
+        "version": "0.16.0",
         "description": "Human Resource Management System API. Browser pages on another origin may call it only if that origin is listed in CORS_ALLOWED_ORIGINS; preflight OPTIONS requests need no token, and Retry-After is readable by such pages."
     },
     "servers": [
@@ -19,6 +19,9 @@
         },
         {
             "name": "Positions"
+        },
+        {
+            "name": "Roles"
         },
         {
             "name": "Users"
@@ -174,6 +177,9 @@
                             }
                         }
                     },
+                    "413": {
+                        "$ref": "#/components/responses/PayloadTooLarge"
+                    },
                     "415": {
                         "$ref": "#/components/responses/UnsupportedMediaType"
                     },
@@ -199,12 +205,6 @@
                                 }
                             }
                         }
-                    },
-                    "500": {
-                        "$ref": "#/components/responses/InternalError"
-                    },
-                    "413": {
-                        "$ref": "#/components/responses/PayloadTooLarge"
                     },
                     "429": {
                         "description": "Locked after too many failed attempts.",
@@ -233,6 +233,9 @@
                                 }
                             }
                         }
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/InternalError"
                     }
                 }
             }
@@ -386,6 +389,9 @@
                             }
                         }
                     },
+                    "413": {
+                        "$ref": "#/components/responses/PayloadTooLarge"
+                    },
                     "415": {
                         "$ref": "#/components/responses/UnsupportedMediaType"
                     },
@@ -413,9 +419,6 @@
                     },
                     "500": {
                         "$ref": "#/components/responses/InternalError"
-                    },
-                    "413": {
-                        "$ref": "#/components/responses/PayloadTooLarge"
                     }
                 }
             }
@@ -572,6 +575,9 @@
                             }
                         }
                     },
+                    "413": {
+                        "$ref": "#/components/responses/PayloadTooLarge"
+                    },
                     "415": {
                         "$ref": "#/components/responses/UnsupportedMediaType"
                     },
@@ -599,9 +605,6 @@
                     },
                     "500": {
                         "$ref": "#/components/responses/InternalError"
-                    },
-                    "413": {
-                        "$ref": "#/components/responses/PayloadTooLarge"
                     }
                 }
             },
@@ -768,6 +771,9 @@
                             }
                         }
                     },
+                    "413": {
+                        "$ref": "#/components/responses/PayloadTooLarge"
+                    },
                     "415": {
                         "$ref": "#/components/responses/UnsupportedMediaType"
                     },
@@ -795,9 +801,6 @@
                     },
                     "500": {
                         "$ref": "#/components/responses/InternalError"
-                    },
-                    "413": {
-                        "$ref": "#/components/responses/PayloadTooLarge"
                     }
                 }
             }
@@ -952,6 +955,9 @@
                             }
                         }
                     },
+                    "413": {
+                        "$ref": "#/components/responses/PayloadTooLarge"
+                    },
                     "415": {
                         "$ref": "#/components/responses/UnsupportedMediaType"
                     },
@@ -979,9 +985,6 @@
                     },
                     "500": {
                         "$ref": "#/components/responses/InternalError"
-                    },
-                    "413": {
-                        "$ref": "#/components/responses/PayloadTooLarge"
                     }
                 }
             },
@@ -1037,6 +1040,397 @@
                                         "value": {
                                             "error": {
                                                 "message": "This position still has users."
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/InternalError"
+                    }
+                }
+            }
+        },
+        "/api/v1/roles": {
+            "get": {
+                "tags": [
+                    "Roles"
+                ],
+                "summary": "List roles",
+                "description": "ADMIN and MANAGER.",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/Role"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/InternalError"
+                    }
+                }
+            },
+            "post": {
+                "tags": [
+                    "Roles"
+                ],
+                "summary": "Create a role",
+                "description": "ADMIN only. A role added here has no permissions of its own: its users may do only what any signed-in user may.",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RoleInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Role"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/BadRequest"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "409": {
+                        "description": "Conflicts with existing data.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                "examples": {
+                                    "duplicate": {
+                                        "value": {
+                                            "error": {
+                                                "message": "A record with the same value already exists.",
+                                                "fields": {
+                                                    "name": "This value is already in use."
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/PayloadTooLarge"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/UnsupportedMediaType"
+                    },
+                    "422": {
+                        "description": "Invalid input.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                "examples": {
+                                    "invalid": {
+                                        "value": {
+                                            "error": {
+                                                "message": "Validation failed.",
+                                                "fields": {
+                                                    "name": "This field is required."
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/InternalError"
+                    }
+                }
+            }
+        },
+        "/api/v1/roles/{id}": {
+            "get": {
+                "tags": [
+                    "Roles"
+                ],
+                "summary": "Get a role",
+                "description": "ADMIN and MANAGER.",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Id"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Role"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "description": "No record with this id.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                "examples": {
+                                    "missing": {
+                                        "value": {
+                                            "error": {
+                                                "message": "Role not found."
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/InternalError"
+                    }
+                }
+            },
+            "put": {
+                "tags": [
+                    "Roles"
+                ],
+                "summary": "Replace a role",
+                "description": "ADMIN only. ADMIN, MANAGER and EMPLOYEE cannot be renamed; their description can change.",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Id"
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RoleInput"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Replaced",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/Role"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "$ref": "#/components/responses/BadRequest"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "description": "No record with this id.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                "examples": {
+                                    "missing": {
+                                        "value": {
+                                            "error": {
+                                                "message": "Role not found."
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflicts with existing data.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                "examples": {
+                                    "duplicate": {
+                                        "value": {
+                                            "error": {
+                                                "message": "A record with the same value already exists.",
+                                                "fields": {
+                                                    "name": "This value is already in use."
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "predefined": {
+                                        "value": {
+                                            "error": {
+                                                "message": "A predefined role cannot be renamed."
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "413": {
+                        "$ref": "#/components/responses/PayloadTooLarge"
+                    },
+                    "415": {
+                        "$ref": "#/components/responses/UnsupportedMediaType"
+                    },
+                    "422": {
+                        "description": "Invalid input.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                "examples": {
+                                    "invalid": {
+                                        "value": {
+                                            "error": {
+                                                "message": "Validation failed.",
+                                                "fields": {
+                                                    "name": "This field is required."
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "$ref": "#/components/responses/InternalError"
+                    }
+                }
+            },
+            "delete": {
+                "tags": [
+                    "Roles"
+                ],
+                "summary": "Delete a role",
+                "description": "ADMIN only. Refused for ADMIN, MANAGER and EMPLOYEE, and while users have the role.",
+                "parameters": [
+                    {
+                        "$ref": "#/components/parameters/Id"
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "Deleted"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/Unauthorized"
+                    },
+                    "403": {
+                        "$ref": "#/components/responses/Forbidden"
+                    },
+                    "404": {
+                        "description": "No record with this id.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                "examples": {
+                                    "missing": {
+                                        "value": {
+                                            "error": {
+                                                "message": "Role not found."
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "Conflicts with existing data.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/Error"
+                                },
+                                "examples": {
+                                    "predefined": {
+                                        "value": {
+                                            "error": {
+                                                "message": "A predefined role cannot be deleted."
+                                            }
+                                        }
+                                    },
+                                    "inUse": {
+                                        "value": {
+                                            "error": {
+                                                "message": "This role is assigned to users."
                                             }
                                         }
                                     }
@@ -1157,6 +1551,9 @@
                             }
                         }
                     },
+                    "413": {
+                        "$ref": "#/components/responses/PayloadTooLarge"
+                    },
                     "415": {
                         "$ref": "#/components/responses/UnsupportedMediaType"
                     },
@@ -1185,9 +1582,6 @@
                     },
                     "500": {
                         "$ref": "#/components/responses/InternalError"
-                    },
-                    "413": {
-                        "$ref": "#/components/responses/PayloadTooLarge"
                     }
                 }
             }
@@ -3382,12 +3776,6 @@
                         "type": "integer",
                         "example": 1
                     },
-                    "baseSalary": {
-                        "type": "number",
-                        "minimum": 0,
-                        "maximum": 9999999999999.99,
-                        "example": 500
-                    },
                     "hireDate": {
                         "type": "string",
                         "format": "date",
@@ -3409,7 +3797,6 @@
                     "roleId",
                     "departmentId",
                     "positionId",
-                    "baseSalary",
                     "hireDate",
                     "status",
                     "password"
@@ -3453,12 +3840,6 @@
                         "type": "integer",
                         "example": 1
                     },
-                    "baseSalary": {
-                        "type": "number",
-                        "minimum": 0,
-                        "maximum": 9999999999999.99,
-                        "example": 500
-                    },
                     "hireDate": {
                         "type": "string",
                         "format": "date",
@@ -3480,7 +3861,6 @@
                     "roleId",
                     "departmentId",
                     "positionId",
-                    "baseSalary",
                     "hireDate",
                     "status"
                 ],
@@ -3491,7 +3871,6 @@
                     "roleId": 3,
                     "departmentId": 1,
                     "positionId": 1,
-                    "baseSalary": 500,
                     "hireDate": "2026-01-15",
                     "status": "ACTIVE"
                 }
@@ -3532,12 +3911,6 @@
                     "positionId": {
                         "type": "integer",
                         "example": 1
-                    },
-                    "baseSalary": {
-                        "type": "number",
-                        "minimum": 0,
-                        "maximum": 9999999999999.99,
-                        "example": 500
                     },
                     "hireDate": {
                         "type": "string",
@@ -4005,6 +4378,46 @@
                     "endDate",
                     "reason"
                 ]
+            },
+            "Role": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "example": 4
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 20,
+                        "example": "AUDITOR"
+                    },
+                    "description": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500,
+                        "example": "Reads reports"
+                    }
+                }
+            },
+            "RoleInput": {
+                "type": "object",
+                "required": [
+                    "name"
+                ],
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "maxLength": 20,
+                        "example": "AUDITOR",
+                        "description": "Unique, ignoring letter case."
+                    },
+                    "description": {
+                        "type": "string",
+                        "nullable": true,
+                        "maxLength": 500,
+                        "example": "Reads reports"
+                    }
+                }
             }
         }
     }

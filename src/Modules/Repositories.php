@@ -134,9 +134,8 @@ final class Repositories
             'roleId' => Table::INT,
             'departmentId' => Table::INT,
             'positionId' => Table::INT,
-            'baseSalary' => Table::DECIMAL,
             'hireDate' => Table::TEXT,
             'status' => Table::TEXT,
-        ], ['uq_user_email' => ['email']]);
+        ], ['uq_user_email' => ['email']], ['baseSalary' => 0]);
     }
 }

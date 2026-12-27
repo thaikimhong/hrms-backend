@@ -154,7 +154,7 @@ function userBody(array $changes = []): array
     return $changes + [
         'name' => 'Sok Dara', 'email' => 'dara@example.com', 'password' => 'secret-password1',
         'roleId' => 3, 'departmentId' => 1, 'positionId' => 1,
-        'baseSalary' => 500, 'hireDate' => '2026-01-15', 'status' => 'ACTIVE',
+        'hireDate' => '2026-01-15', 'status' => 'ACTIVE',
     ];
 }
 
@@ -173,7 +173,7 @@ function userFixture(array $fields): array
 
     return $fields + [
         'name' => 'Fixture', 'email' => 'fixture' . ++$n . '@example.com', 'password' => 'not-a-hash', 'phone' => null,
-        'roleId' => 3, 'departmentId' => 1, 'positionId' => 1, 'baseSalary' => 1.0, 'hireDate' => '2026-01-01', 'status' => 'ACTIVE',
+        'roleId' => 3, 'departmentId' => 1, 'positionId' => 1, 'hireDate' => '2026-01-01', 'status' => 'ACTIVE',
     ];
 }
 
@@ -224,7 +224,7 @@ function secured(): array
         $repositories->users()->create([
             'name' => ucfirst($name), 'email' => "$name@example.com", 'password' => $hash, 'phone' => null,
             'roleId' => $role, 'departmentId' => $department, 'positionId' => $position,
-            'baseSalary' => 1000.0, 'hireDate' => '2026-01-01', 'status' => 'ACTIVE',
+            'hireDate' => '2026-01-01', 'status' => 'ACTIVE',
         ]);
     }
     $repositories->departments()->update(1, ['managerId' => 2]);

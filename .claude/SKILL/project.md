@@ -110,6 +110,13 @@ Tracks employee leave applications and manager approval decisions.
 
 ---
 
+## Implementation rules: roles and salary
+
+* `ADMIN`, `MANAGER` and `EMPLOYEE` cannot be renamed or deleted, because permissions are checked by name. An added role has no permissions of its own.
+* `baseSalary` stays in the schema but the application does not use it. This replaces its mention in the RBAC matrix.
+
+---
+
 ## Implementation rules: holidays
 
 Decisions for what the schema above leaves open. They do not change it.

@@ -79,11 +79,11 @@ test('mysql: records come back with the same types', function (): void {
     seedRoles($repositories);
     $repositories->departments()->create(['name' => 'IT', 'managerId' => null]);
     $repositories->positions()->create(['name' => 'Developer', 'description' => null, 'departmentId' => 1]);
-    $user = $repositories->users()->create(userFixture(['baseSalary' => 1234.5, 'name' => "សុខ O'Brien"]));
+    $user = $repositories->users()->create(userFixture(['name' => "សុខ O'Brien"]));
     $type = $repositories->leaveTypes()->create(leaveTypeFixture(['isPaid' => false]));
     $request = $repositories->leaveRequests()->create(leaveRequestFixture(['totalDays' => 3]));
 
-    assertSame([1, 1234.5, "សុខ O'Brien", null], [$user['id'], $user['baseSalary'], $user['name'], $user['phone']]);
+    assertSame([1, "សុខ O'Brien", null], [$user['id'], $user['name'], $user['phone']]);
     assertSame([false, true], [$type['isPaid'], $type['requiresApproval']]);
     assertSame([3, '2027-05-03', null], [$request['totalDays'], $request['startDate'], $request['approveAt']]);
     assertSame('2026-12-01T00:00:00+07:00', $type['createdAt']);

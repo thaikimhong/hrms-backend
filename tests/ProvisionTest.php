@@ -9,7 +9,7 @@ use App\Modules\Repositories;
 
 const ADMIN_PROFILE = [
     'name' => 'First Admin', 'email' => 'first@example.com', 'password' => 'provision-pass-1',
-    'baseSalary' => 900, 'hireDate' => '2026-01-01',
+    'hireDate' => '2026-01-01',
 ];
 
 /** @return array{int, string} Exit code and everything printed */
@@ -26,7 +26,7 @@ function runCreateAdmin(array $lines): array
 
 const ADMIN_ANSWERS = [
     'First Admin', 'first@example.com', 'provision-pass-1', 'provision-pass-1',
-    'Human Resources', 'HR Administrator', '900', '2026-01-01',
+    'Human Resources', 'HR Administrator', '2026-01-01',
 ];
 
 test('provisioning: the command creates one ADMIN and refuses a second', function (): void {

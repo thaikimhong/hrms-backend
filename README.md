@@ -61,7 +61,6 @@ docker compose exec -u www-data web php /var/www/html/human-resource-management-
 | Email | a valid address; you sign in with it |
 | Password, twice | 8+ characters with a letter and a digit, at most 72 bytes; not shown while typing |
 | Department, position | created if they do not exist, reused if they do |
-| Base salary | a number, 0 or more (every user record has one) |
 | Hire date | `YYYY-MM-DD` |
 
 A rejected answer is asked again. The command only adds records, and it refuses to run while an ACTIVE administrator exists.
@@ -204,6 +203,8 @@ Paths are relative to the base URL above. Every endpoint is under `/api/v1`; pat
 | POST | `/api/v1/auth/login` | anyone |
 | POST | `/api/v1/auth/logout` | signed in |
 | GET | `/api/v1/auth/me` | signed in |
+| GET | `/api/v1/roles`, `/api/v1/roles/{id}` | ADMIN, MANAGER |
+| POST, PUT, DELETE | `/api/v1/roles[/{id}]` | ADMIN |
 | GET | `/api/v1/departments`, `/api/v1/departments/{id}` | signed in |
 | POST, PUT, DELETE | `/api/v1/departments[/{id}]` | ADMIN |
 | GET | `/api/v1/positions`, `/api/v1/positions/{id}` | signed in |
@@ -225,7 +226,7 @@ Paths are relative to the base URL above. Every endpoint is under `/api/v1`; pat
 Reading users:
 
 - **ADMIN** sees everyone.
-- **MANAGER** sees their own profile, and basic details (no salary or hire date) of the members of the department they manage.
+- **MANAGER** sees their own profile, and basic details (no hire date) of the members of the department they manage.
 - **EMPLOYEE** sees only their own profile.
 
 ### Versioning
@@ -238,9 +239,10 @@ Send `Content-Type: application/json`. `PUT` replaces the whole resource, so omi
 
 | Resource | Required | Optional |
 |---|---|---|
+| Role | `name` (max 20) | `description` (max 500) |
 | Department | `name` | `managerId` |
 | Position | `name`, `departmentId` | `description` (max 500 characters) |
-| User | `name`, `email`, `password` (when creating), `roleId`, `departmentId`, `positionId`, `baseSalary`, `hireDate` (`YYYY-MM-DD`), `status` | `phone` |
+| User | `name`, `email`, `password` (when creating), `roleId`, `departmentId`, `positionId`, `hireDate` (`YYYY-MM-DD`), `status` | `phone` |
 | Holiday group | `name` (max 100), `year` (integer, four digits) | `description` (max 500) |
 | Holiday | `holidayGroupId`, `name` (max 100), `fromDate`, `toDate` (`YYYY-MM-DD`) | `description` (max 500) |
 | Leave type | `name` (max 100), `isPaid`, `requiresApproval` | `description` (max 500) |
@@ -250,6 +252,9 @@ Passwords need at least 8 characters with a letter and a digit, and at most 72 b
 
 ### Rules worth knowing
 
+- `ADMIN`, `MANAGER` and `EMPLOYEE` carry the permissions. They cannot be renamed or deleted. An added role has none of its own: its users may do only what any signed-in user may.
+- A role assigned to users cannot be deleted.
+- `baseSalary` is not used. The column stays in the `User` table and is written as `0` for new users.
 - A department manager must be an active user with the MANAGER role in that department. One user manages at most one department.
 - While someone is assigned as a manager, they cannot be terminated, demoted, moved or deleted.
 - A position that has users cannot move to another department.

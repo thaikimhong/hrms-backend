@@ -12,4 +12,7 @@ final class Role
     public const MANAGER = 'MANAGER';
 
     public const EMPLOYEE = 'EMPLOYEE';
+
+    /** Seeded, and relied on by authorization. */
+    public const PREDEFINED = [self::ADMIN, self::MANAGER, self::EMPLOYEE];
 }

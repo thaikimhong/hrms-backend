@@ -143,7 +143,7 @@ test('authorization: ADMIN sees and manages everything', function (): void {
 
     $users = $send('GET', '/api/v1/users', token: $admin)->body['data'];
     assertSame([1, 2, 3, 4], array_column($users, 'id'));
-    assertSame(4, count(array_column($users, 'baseSalary')));
+    assertSame(4, count(array_column($users, 'hireDate')));
     assertSame(201, $send('POST', '/api/v1/departments', ['name' => 'Sales'], $admin)->status);
     assertSame(201, $send('POST', '/api/v1/positions', ['name' => 'Agent', 'departmentId' => 3], $admin)->status);
     assertSame(201, $send('POST', '/api/v1/users', userBody(), $admin)->status);
@@ -157,13 +157,12 @@ test('authorization: a MANAGER reads basic details of their own department only'
     $users = $send('GET', '/api/v1/users', token: $manager)->body['data'];
     assertSame([1, 2, 3], array_column($users, 'id'));
     foreach ($users as $user) {
-        assertSame($user['id'] === 2, array_key_exists('baseSalary', $user));
         assertSame($user['id'] === 2, array_key_exists('hireDate', $user));
         assertSame(false, array_key_exists('password', $user));
     }
 
-    assertSame(false, array_key_exists('baseSalary', $send('GET', '/api/v1/users/3', token: $manager)->body['data']));
-    assertSame(true, array_key_exists('baseSalary', $send('GET', '/api/v1/users/2', token: $manager)->body['data']));
+    assertSame(false, array_key_exists('hireDate', $send('GET', '/api/v1/users/3', token: $manager)->body['data']));
+    assertSame(true, array_key_exists('hireDate', $send('GET', '/api/v1/users/2', token: $manager)->body['data']));
     // Another department, and an id that does not exist, look the same.
     assertSame(403, $send('GET', '/api/v1/users/4', token: $manager)->status);
     assertSame(403, $send('GET', '/api/v1/users/99', token: $manager)->status);

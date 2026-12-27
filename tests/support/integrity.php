@@ -95,7 +95,7 @@ $users = new UserService($store['users'], $store['roles'], $store['departments']
 $user = static fn (int $departmentId, int $positionId): array => [
     'name' => 'Racer', 'email' => 'racer@example.com', 'password' => 'password123', 'roleId' => 2,
     'departmentId' => $departmentId, 'positionId' => $positionId,
-    'baseSalary' => 1, 'hireDate' => '2026-01-01', 'status' => 'ACTIVE',
+    'hireDate' => '2026-01-01', 'status' => 'ACTIVE',
 ];
 
 $groups = new HolidayGroupService($store['holidayGroups'], $store['holidays'], $lock);

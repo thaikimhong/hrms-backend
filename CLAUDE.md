@@ -64,7 +64,9 @@ Run `docker compose` commands from the project folder; `APP` is `/var/www/html/h
 - A user manages at most one department and belongs to it. A manager is ACTIVE with the MANAGER role; while assigned they cannot be terminated, demoted, moved or deleted.
 - A position with users cannot change department. Description max 500.
 - ACTIVE and PROBATION can sign in; TERMINATED cannot. Tokens last 24 h.
-- A MANAGER sees basic fields (no salary or hire date) of the department they manage.
+- A MANAGER sees basic fields (no hire date) of the department they manage.
+- `baseSalary` is not used: the column stays, is never read or updated, and new users get `0` (`Repositories::users()`).
+- `ADMIN`, `MANAGER`, `EMPLOYEE` cannot be renamed or deleted; an added role has no permissions of its own. A role in use cannot be deleted.
 - The ERD is the source of truth. Holidays belong to a holiday group and cover `fromDate`–`toDate`; `numberOfDays` is inclusive calendar days, set by the server.
 - Holidays never share a day, across all groups. `fromDate` is in the group's year. A group with holidays cannot be deleted or change year. Group names are unique per year.
 - Leave type names are unique ignoring case. `isPaid` and `requiresApproval` are stored settings only.

@@ -31,7 +31,7 @@ function leaveApi(): array
     $repositories->users()->create(userFixture([
         'name' => 'Hrmanager', 'email' => 'hrmanager@example.com', 'password' => $hash, 'phone' => null,
         'roleId' => 2, 'departmentId' => 2, 'positionId' => 2,
-        'baseSalary' => 1000.0, 'hireDate' => '2026-01-01', 'status' => 'ACTIVE',
+        'hireDate' => '2026-01-01', 'status' => 'ACTIVE',
     ]));
     $repositories->departments()->update(2, ['managerId' => 5]);
 

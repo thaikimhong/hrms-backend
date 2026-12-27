@@ -28,8 +28,6 @@ final class MySqlRepository implements RepositoryInterface
     public const INT = 'int';
     public const TEXT = 'text';
     public const BOOL = 'bool';
-    /** DECIMAL read as a float, such as a salary. */
-    public const DECIMAL = 'decimal';
     /** DECIMAL that is read as an int when it has no fraction, such as a number of days. */
     public const DAYS = 'days';
     /** DATETIME in the application's time zone, exchanged as ISO 8601 text. */
@@ -38,12 +36,15 @@ final class MySqlRepository implements RepositoryInterface
     /**
      * @param array<string, string>       $columns Column => type, without "id"
      * @param array<string, list<string>> $unique  Unique index name => the fields it covers
+     * @param array<string, scalar>       $unused  Required columns that are not part of a
+     *        record: written with this value on insert, never read or updated
      */
     public function __construct(
         private readonly Database $database,
         private readonly string $table,
         private readonly array $columns,
         private readonly array $unique = [],
+        private readonly array $unused = [],
     ) {
     }
 
@@ -61,8 +62,9 @@ final class MySqlRepository implements RepositoryInterface
 
     public function create(array $data): array
     {
-        $values = $this->toRow($data);
-        $names = implode(', ', array_map(static fn (string $c): string => "`$c`", array_keys($data)));
+        $values = [...$this->toRow($data), ...array_values($this->unused)];
+        $columns = [...array_keys($data), ...array_keys($this->unused)];
+        $names = implode(', ', array_map(static fn (string $c): string => "`$c`", $columns));
         $marks = implode(', ', array_fill(0, count($values), '?'));
 
         $this->execute("INSERT INTO `{$this->table}` ($names) VALUES ($marks)", $values);
@@ -209,7 +211,6 @@ final class MySqlRepository implements RepositoryInterface
             $record[$column] = $value === null ? null : match ($type) {
                 self::INT => (int) $value,
                 self::BOOL => (bool) $value,
-                self::DECIMAL => (float) $value,
                 self::DAYS => (float) $value === floor((float) $value) ? (int) $value : (float) $value,
                 self::DATETIME => (new DateTimeImmutable($value))->format(DATE_ATOM),
                 default => (string) $value,

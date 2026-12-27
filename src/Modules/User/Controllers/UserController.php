@@ -31,7 +31,7 @@ final class UserController
 
     /**
      * POST /api/v1/users -> 201, 400, 409, 415, 422
-     * {name, email, password, roleId, departmentId, positionId, baseSalary, hireDate, status, phone?}
+     * {name, email, password, roleId, departmentId, positionId, hireDate, status, phone?}
      */
     public function store(Request $request): JsonResponse
     {
