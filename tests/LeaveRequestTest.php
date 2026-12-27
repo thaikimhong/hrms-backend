@@ -163,7 +163,7 @@ test('leave requests: pending and approved requests block their dates, for that 
     assertSame(201, $create('employee', '2027-05-07', '2027-05-07'));
     assertSame(201, $create('other', '2027-05-04', '2027-05-06'));
 
-    $send('POST', '/api/v1/leave-requests/1/approve', token: $token['manager']);
+    $send('PUT', '/api/v1/leave-requests/1/approve', token: $token['manager']);
     assertSame(409, $create('employee', '2027-05-04', '2027-05-06'));
 });
 
@@ -172,7 +172,7 @@ test('leave requests: rejected and cancelled requests free their dates', functio
 
     foreach (['reject' => 'manager', 'cancel' => 'employee'] as $action => $who) {
         $id = $send('POST', '/api/v1/leave-requests', leaveBody(), $token['employee'])->body['data']['id'];
-        assertSame(200, $send('POST', "/api/v1/leave-requests/$id/$action", token: $token[$who])->status);
+        assertSame(200, $send('PUT', "/api/v1/leave-requests/$id/$action", token: $token[$who])->status);
     }
 
     assertSame(201, $send('POST', '/api/v1/leave-requests', leaveBody(), $token['employee'])->status);
@@ -209,14 +209,14 @@ test('leave requests: a manager approves and rejects for their department, an AD
     $send('POST', '/api/v1/leave-requests', leaveBody(['startDate' => '2027-06-01', 'endDate' => '2027-06-01']), $token['employee']);
     $send('POST', '/api/v1/leave-requests', leaveBody(), $token['other']);
 
-    $approved = $send('POST', '/api/v1/leave-requests/1/approve', token: $token['manager']);
+    $approved = $send('PUT', '/api/v1/leave-requests/1/approve', token: $token['manager']);
     assertSame([200, 'APPROVED', 2], [$approved->status, $approved->body['data']['status'], $approved->body['data']['approveBy']]);
     assertSame($approved->body['data']['approveAt'], (new DateTimeImmutable($approved->body['data']['approveAt']))->format(DATE_ATOM));
 
-    $rejected = $send('POST', '/api/v1/leave-requests/2/reject', token: $token['manager']);
+    $rejected = $send('PUT', '/api/v1/leave-requests/2/reject', token: $token['manager']);
     assertSame([200, 'REJECTED', 2], [$rejected->status, $rejected->body['data']['status'], $rejected->body['data']['approveBy']]);
 
-    $byAdmin = $send('POST', '/api/v1/leave-requests/3/approve', token: $token['admin']);
+    $byAdmin = $send('PUT', '/api/v1/leave-requests/3/approve', token: $token['admin']);
     assertSame([200, 1], [$byAdmin->status, $byAdmin->body['data']['approveBy']]);
 });
 
@@ -238,12 +238,12 @@ test('leave requests: no deciding outside the department, as an employee, or for
     ];
     foreach ($refused as [$who, $id]) {
         foreach (['approve', 'reject'] as $action) {
-            $response = $send('POST', "/api/v1/leave-requests/$id/$action", token: $token[$who]);
+            $response = $send('PUT', "/api/v1/leave-requests/$id/$action", token: $token[$who]);
             assertSame([$who, $id, 403], [$who, $id, $response->status]);
         }
     }
 
-    assertSame(404, $send('POST', '/api/v1/leave-requests/99/approve', token: $token['admin'])->status);
+    assertSame(404, $send('PUT', '/api/v1/leave-requests/99/approve', token: $token['admin'])->status);
     assertSame($before, $repositories->leaveRequests()->findAll());
 });
 
@@ -263,14 +263,23 @@ test('leave requests: only the requester cancels, and only while pending', funct
     $send('POST', '/api/v1/leave-requests', leaveBody(), $token['employee']);
 
     foreach (['admin', 'manager', 'other', 'hrmanager'] as $who) {
-        assertSame([$who, 403], [$who, $send('POST', '/api/v1/leave-requests/1/cancel', token: $token[$who])->status]);
+        assertSame([$who, 403], [$who, $send('PUT', '/api/v1/leave-requests/1/cancel', token: $token[$who])->status]);
     }
 
-    $cancelled = $send('POST', '/api/v1/leave-requests/1/cancel', token: $token['employee']);
+    $cancelled = $send('PUT', '/api/v1/leave-requests/1/cancel', token: $token['employee']);
     assertSame([200, 'CANCELLED', null, null], [
         $cancelled->status, $cancelled->body['data']['status'], $cancelled->body['data']['approveBy'], $cancelled->body['data']['approveAt'],
     ]);
-    assertSame(404, $send('POST', '/api/v1/leave-requests/99/cancel', token: $token['admin'])->status);
+    assertSame(404, $send('PUT', '/api/v1/leave-requests/99/cancel', token: $token['admin'])->status);
+});
+
+test('leave requests: a status change is a PUT, not a POST', function (): void {
+    [$send, , $token] = leaveApi();
+    $send('POST', '/api/v1/leave-requests', leaveBody(), $token['employee']);
+
+    foreach (['approve', 'reject', 'cancel'] as $action) {
+        assertSame([$action, 405], [$action, $send('POST', "/api/v1/leave-requests/1/$action", token: $token['admin'])->status]);
+    }
 });
 
 test('leave requests: a final status never changes', function (): void {
@@ -279,14 +288,14 @@ test('leave requests: a final status never changes', function (): void {
     foreach (['2027-05-03', '2027-06-01', '2027-07-01'] as $date) {
         assertSame(201, $send('POST', '/api/v1/leave-requests', leaveBody(['startDate' => $date, 'endDate' => $date]), $token['employee'])->status);
     }
-    $send('POST', '/api/v1/leave-requests/1/approve', token: $token['manager']);
-    $send('POST', '/api/v1/leave-requests/2/reject', token: $token['manager']);
-    $send('POST', '/api/v1/leave-requests/3/cancel', token: $token['employee']);
+    $send('PUT', '/api/v1/leave-requests/1/approve', token: $token['manager']);
+    $send('PUT', '/api/v1/leave-requests/2/reject', token: $token['manager']);
+    $send('PUT', '/api/v1/leave-requests/3/cancel', token: $token['employee']);
     $before = $repositories->leaveRequests()->findAll();
 
     foreach ([1, 2, 3] as $id) {
         foreach (['approve' => 'manager', 'reject' => 'admin', 'cancel' => 'employee'] as $action => $who) {
-            $response = $send('POST', "/api/v1/leave-requests/$id/$action", token: $token[$who]);
+            $response = $send('PUT', "/api/v1/leave-requests/$id/$action", token: $token[$who]);
             assertSame([$id, $action, 409], [$id, $action, $response->status]);
         }
     }
@@ -297,7 +306,7 @@ test('leave requests: a final status never changes', function (): void {
 test('leave requests: the leave type and users they refer to cannot be deleted', function (): void {
     [$send, , $token] = leaveApi();
     $send('POST', '/api/v1/leave-requests', leaveBody(), $token['other']);
-    $send('POST', '/api/v1/leave-requests/1/approve', token: $token['admin']);
+    $send('PUT', '/api/v1/leave-requests/1/approve', token: $token['admin']);
 
     assertSame(409, $send('DELETE', '/api/v1/leave-types/1', token: $token['admin'])->status);
     assertSame(409, $send('DELETE', '/api/v1/users/4', token: $token['admin'])->status); // requester

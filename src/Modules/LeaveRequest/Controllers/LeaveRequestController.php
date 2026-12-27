@@ -35,19 +35,19 @@ final class LeaveRequestController
         return JsonResponse::success($this->requests->create(AuthenticatedUser::of($request), $request->json()), 201);
     }
 
-    /** POST /api/v1/leave-requests/{id}/approve -> 200, 403, 404, 409 */
+    /** PUT /api/v1/leave-requests/{id}/approve -> 200, 403, 404, 409 */
     public function approve(Request $request): JsonResponse
     {
         return JsonResponse::success($this->requests->approve(AuthenticatedUser::of($request), $this->id($request)));
     }
 
-    /** POST /api/v1/leave-requests/{id}/reject -> 200, 403, 404, 409 */
+    /** PUT /api/v1/leave-requests/{id}/reject -> 200, 403, 404, 409 */
     public function reject(Request $request): JsonResponse
     {
         return JsonResponse::success($this->requests->reject(AuthenticatedUser::of($request), $this->id($request)));
     }
 
-    /** POST /api/v1/leave-requests/{id}/cancel -> 200, 403, 404, 409 */
+    /** PUT /api/v1/leave-requests/{id}/cancel -> 200, 403, 404, 409 */
     public function cancel(Request $request): JsonResponse
     {
         return JsonResponse::success($this->requests->cancel(AuthenticatedUser::of($request), $this->id($request)));

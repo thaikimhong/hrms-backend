@@ -164,9 +164,9 @@ return static function (
                 $router->get('/', $leaveRequests->index(...));
                 $router->get('/{id}', $leaveRequests->show(...));
                 $router->post('/', $leaveRequests->store(...));
-                $router->post('/{id}/approve', $leaveRequests->approve(...), [$adminOrManager]);
-                $router->post('/{id}/reject', $leaveRequests->reject(...), [$adminOrManager]);
-                $router->post('/{id}/cancel', $leaveRequests->cancel(...));
+                $router->put('/{id}/approve', $leaveRequests->approve(...), [$adminOrManager]);
+                $router->put('/{id}/reject', $leaveRequests->reject(...), [$adminOrManager]);
+                $router->put('/{id}/cancel', $leaveRequests->cancel(...));
             });
 
             // Which users an ADMIN, MANAGER or EMPLOYEE may read is decided in UserService.

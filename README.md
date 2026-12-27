@@ -216,8 +216,8 @@ Paths are relative to the base URL above. Every endpoint is under `/api/v1`; pat
 | POST, PUT, DELETE | `/api/v1/leave-types[/{id}]` | ADMIN |
 | GET | `/api/v1/leave-requests`, `/api/v1/leave-requests/{id}` | signed in, scoped by role |
 | POST | `/api/v1/leave-requests` | signed in |
-| POST | `/api/v1/leave-requests/{id}/cancel` | the requester |
-| POST | `/api/v1/leave-requests/{id}/approve`, `.../reject` | ADMIN, MANAGER |
+| PUT | `/api/v1/leave-requests/{id}/cancel` | the requester |
+| PUT | `/api/v1/leave-requests/{id}/approve`, `.../reject` | ADMIN, MANAGER |
 | GET | `/api/v1/users` | ADMIN, MANAGER |
 | GET | `/api/v1/users/{id}` | see below |
 | POST, PUT, DELETE | `/api/v1/users[/{id}]` | ADMIN |
