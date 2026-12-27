@@ -73,9 +73,11 @@ test('HTTP: login rejects bad input and unknown accounts', function (): void {
  *
  * @param Closure(string): void $body Gets the server's base URL
  */
-function withTestServer(Closure $body): void
+function withTestServer(Closure $body, string $corsOrigins = ''): void
 {
     resetDatabase();
+    // Set either way, so that the developer's .env does not decide what is tested.
+    putenv("CORS_ALLOWED_ORIGINS=$corsOrigins");
     $address = '127.0.0.1:8765';
     $root = dirname(__DIR__) . '/public';
     $server = proc_open([PHP_BINARY, '-S', $address, '-t', $root], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
@@ -93,6 +95,7 @@ function withTestServer(Closure $body): void
     } finally {
         proc_terminate($server);
         proc_close($server);
+        putenv('CORS_ALLOWED_ORIGINS');
     }
 }
 
@@ -133,4 +136,55 @@ test('HTTP: 404 and 405 are rendered as JSON', function (): void {
 
     [$status, $headers] = http('PATCH', '/api/v1/users/1');
     assertSame([405, 'GET, PUT, DELETE'], [$status, $headers['allow']]);
+});
+
+test('HTTP: CORS preflight is answered without a token, and only for the configured origin', fn () => withTestServer(
+    function (string $base): void {
+        $preflight = static fn (string $origin): array => http('OPTIONS', '/api/v1/users/1', [
+            "Origin: $origin", 'Access-Control-Request-Method: DELETE', 'Access-Control-Request-Headers: authorization',
+        ], base: $base);
+
+        [$status, $headers, $body] = $preflight(FRONTEND);
+        assertSame([204, null], [$status, $body]);
+        assertSame(
+            [FRONTEND, 'GET, POST, PUT, DELETE', 'Authorization, Content-Type', 'Origin'],
+            [$headers['access-control-allow-origin'], $headers['access-control-allow-methods'], $headers['access-control-allow-headers'], $headers['vary']],
+        );
+
+        // Not allowed: handled like any other request, with no permission in the answer.
+        [$status, $headers] = $preflight('http://evil.example');
+        assertSame([405, false], [$status, isset($headers['access-control-allow-origin'])]);
+    },
+    FRONTEND,
+));
+
+test('HTTP: CORS headers are on successful and failed responses', fn () => withTestServer(
+    function (string $base): void {
+        $origin = ['Origin: ' . FRONTEND];
+        $json = [...$origin, 'Content-Type: application/json'];
+        $login = json_encode(['email' => 'nobody@invalid.example', 'password' => 'x']);
+
+        foreach ([200 => ['GET', '/api/v1/health'], 401 => ['GET', '/api/v1/users'], 404 => ['GET', '/api/v1/nope']] as $expected => [$method, $path]) {
+            [$status, $headers] = http($method, $path, $origin, base: $base);
+            assertSame([$expected, FRONTEND], [$status, $headers['access-control-allow-origin'] ?? null]);
+        }
+
+        for ($i = 0; $i < 6; $i++) {
+            [$status, $headers] = http('POST', '/api/v1/auth/login', $json, $login, $base);
+        }
+        assertSame([429, FRONTEND, 'Retry-After'], [$status, $headers['access-control-allow-origin'], $headers['access-control-expose-headers']]);
+        assertSame(true, (int) $headers['retry-after'] > 0);
+    },
+    FRONTEND,
+));
+
+test('HTTP: without a configured origin no CORS header is sent', fn () => withTestServer(function (string $base): void {
+    [$status, $headers] = http('GET', '/api/v1/health', ['Origin: ' . FRONTEND], base: $base);
+    assertSame([200, false, false], [$status, isset($headers['access-control-allow-origin']), isset($headers['vary'])]);
+}));
+
+test('HTTP: Apache passes OPTIONS on to the application', function (): void {
+    // An origin nobody configures, so this holds whatever .env says.
+    [$status, , $body] = http('OPTIONS', '/api/v1/users', ['Origin: http://nobody.invalid', 'Access-Control-Request-Method: GET']);
+    assertSame([405, 'Method not allowed.'], [$status, $body['error']['message']]);
 });

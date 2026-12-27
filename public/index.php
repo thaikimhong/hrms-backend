@@ -3,6 +3,18 @@
 declare(strict_types=1);
 
 // Single entry point of the API.
-$router = require dirname(__DIR__) . '/bootstrap/app.php';
+[$router, $cors] = require dirname(__DIR__) . '/bootstrap/app.php';
 
-$router->dispatch(App\Core\Request::fromGlobals())->send();
+$request = App\Core\Request::fromGlobals();
+
+// Set now, so they are also on the response an exception turns into.
+foreach ($cors->headers($request) as $name => $value) {
+    header("$name: $value");
+}
+
+if ($cors->isPreflight($request)) {
+    http_response_code(204);
+    exit;
+}
+
+$router->dispatch($request)->send();

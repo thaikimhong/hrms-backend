@@ -53,6 +53,7 @@ Run `docker compose` commands from the project folder; `APP` is `/var/www/html/h
 ## Security
 
 - API routes live under `/api/v1` (a breaking change goes to a new `/api/v2`). New routes go in the protected group; writes get `[$adminOnly]`. Public only: `GET /`, `GET /api/v1/health`, `POST /api/v1/auth/login`.
+- CORS (`Core\Cors`) runs in `public/index.php` before routing; exact origins from `CORS_ALLOWED_ORIGINS`, never `*`, no credentials. A new HTTP method must be added to `Cors::METHODS`.
 - Enforce ownership and department limits in services too.
 - At least one ACTIVE ADMIN must remain (`UserService`, inside the integrity lock). Login attempts are counted before the password check (`LoginThrottle`); never trust `X-Forwarded-For`.
 - Store only SHA-256 token hashes. Never log passwords or tokens, or return password hashes.
@@ -80,6 +81,6 @@ Own runner (`test`, `assertSame`, `assertHttpError`). Use `api()` (emptied `hrms
 
 ## Progress
 
-Phases 1–15 done: core, routing, storage, validation, departments, positions, users and roles, authentication and RBAC, API v1 and OpenAPI, setup scripts, login rate limiting, last-admin protection, holidays and leave types, holiday groups and multi-day holidays, leave requests, MySQL with migrations and seeders, removal of the JSON storage.
+Phases 1–16 done: core, routing, storage, validation, departments, positions, users and roles, authentication and RBAC, API v1 and OpenAPI, setup scripts, login rate limiting, last-admin protection, holidays and leave types, holiday groups and multi-day holidays, leave requests, MySQL with migrations and seeders, removal of the JSON storage, CORS.
 
-Not started: leave balances, global middleware, CORS.
+Not started: leave balances, global middleware.

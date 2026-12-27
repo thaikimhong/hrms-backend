@@ -48,3 +48,11 @@ test('regex: token format', function (): void {
         ['', str_repeat('a', 63), str_repeat('a', 65), str_repeat('A', 64), str_repeat('g', 64), str_repeat('a', 64) . "\n"],
     );
 });
+
+test('regex: web origins', function (): void {
+    assertPattern(
+        Patterns::ORIGIN,
+        ['http://localhost', 'http://localhost:5173', 'https://hr.example.com', 'http://192.168.1.20:8080', 'http://[::1]:5173'],
+        ['ftp://x', 'http://', 'http://a b', 'http://user@host', "http://localhost\n", 'http://localhost:123456'],
+    );
+});

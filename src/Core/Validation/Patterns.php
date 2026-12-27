@@ -31,6 +31,12 @@ final class Patterns
      */
     public const PASSWORD = '/^(?=.*\p{L})(?=.*[0-9]).{8,}$/usD';
 
+    /**
+     * A web origin as browsers send it: scheme, host and optional port, lower-case,
+     * with no path or trailing slash. "*" does not match.
+     */
+    public const ORIGIN = '#^https?://(?:[a-z0-9.-]+|\[[0-9a-f:]+\])(?::[0-9]{1,5})?$#D';
+
     /** A session token: 32 random bytes written as 64 lower-case hex characters. */
     public const TOKEN = '/^[0-9a-f]{64}$/D';
 }

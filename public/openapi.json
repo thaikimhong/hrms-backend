@@ -2,8 +2,8 @@
     "openapi": "3.0.3",
     "info": {
         "title": "HRMS API",
-        "version": "0.13.0",
-        "description": "Human Resource Management System API."
+        "version": "0.14.0",
+        "description": "Human Resource Management System API. Browser pages on another origin may call it only if that origin is listed in CORS_ALLOWED_ORIGINS; preflight OPTIONS requests need no token, and Retry-After is readable by such pages."
     },
     "servers": [
         {

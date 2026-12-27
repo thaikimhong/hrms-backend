@@ -18,6 +18,8 @@ return [
         'user' => Env::get('DB_USERNAME'),
         'password' => Env::get('DB_PASSWORD'),
     ],
+    // Pages on these origins may call the API from a browser. Empty: none.
+    'cors_allowed_origins' => Env::get('CORS_ALLOWED_ORIGINS', ''),
     'login_limit' => [
         'maxAttempts' => $number('LOGIN_MAX_ATTEMPTS', 5),
         'windowSeconds' => $number('LOGIN_WINDOW_SECONDS', 900),

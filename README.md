@@ -16,7 +16,7 @@ All responses are JSON. Data is stored in MySQL 8.4. The frontend is a separate 
 | Holiday groups, holidays and leave types | Done |
 | Leave requests (request, approve, reject, cancel) | Done |
 | Login rate limiting, last-administrator protection | Done |
-| CORS | Not started |
+| CORS for a configured frontend origin | Done |
 
 This is a development project. Do not expose it to an untrusted network: it serves plain HTTP. See [Security](#security).
 
@@ -127,6 +127,7 @@ The database variables above are required. The rest have defaults and can be set
 | `LOGIN_MAX_ATTEMPTS` | `5` |
 | `LOGIN_WINDOW_SECONDS` | `900` |
 | `LOGIN_LOCKOUT_SECONDS` | `900` |
+| `CORS_ALLOWED_ORIGINS` | empty: no other origin (see [CORS](#cors)) |
 
 Changing the timezone later changes the offset shown for stored times, not the stored values, so it shifts what they mean. Choose it before storing data.
 
@@ -163,6 +164,35 @@ curl -X POST $BASE/api/v1/auth/login \
 ```bash
 curl $BASE/api/v1/auth/me -H "Authorization: Bearer <token>"
 ```
+
+## CORS
+
+A browser blocks a page from reading an API on another origin (scheme, host and port) unless the API allows it. To let your frontend in, add its origin to `.env`:
+
+```
+CORS_ALLOWED_ORIGINS=http://localhost:5173
+```
+
+It takes effect on the next request. Separate several origins with commas. Each must be exactly what the browser sends: `scheme://host:port`, lower-case, with no path or trailing slash, and without `:80` for http or `:443` for https. `http://localhost:5173` and `http://127.0.0.1:5173` are different origins. `*` and other patterns are not accepted: an invalid value makes every request answer 500, with the reason in `storage/logs/app.log`.
+
+| | |
+|---|---|
+| Methods | `GET, POST, PUT, DELETE` |
+| Request headers | `Authorization`, `Content-Type` |
+| Readable response headers | `Retry-After`, besides the basic ones |
+| Cookies | not allowed; the token goes in `Authorization` |
+| Preflight (`OPTIONS`) | 204, no token needed, reusable for 10 minutes |
+
+The headers are on error responses too, so the frontend can read the message of a 401, 422 or 429. A page served from the same origin as the API, such as Swagger UI, needs no setting.
+
+To check what a browser would see:
+
+```bash
+curl -i -X OPTIONS http://localhost:8090/human-resource-management-system/public/api/v1/users \
+  -H "Origin: http://localhost:5173" -H "Access-Control-Request-Method: GET"
+```
+
+CORS only restrains browsers. It does not stop `curl` or a script; authentication and permissions do that.
 
 ## API
 
@@ -356,8 +386,6 @@ The address is the connecting one (`REMOTE_ADDR`); `X-Forwarded-For` is ignored.
 - Do not publish the MySQL port, and remove `public/docs.html`, `docs.js` and `openapi.json`.
 
 ## Future considerations
-
-**CORS** is not configured, so a browser page on another origin cannot read this API. Once the frontend's origin is known: allow that exact origin (never `*`), the methods `GET, POST, PUT, DELETE`, the headers `Authorization` and `Content-Type`, expose `Retry-After`, and answer `OPTIONS` preflight requests without authentication. No cookies are used, so credentials need not be allowed. A frontend served from the same origin needs none of this.
 
 **Asynchronous processing** is not used. PHP has no `async`/`await`, and each request here runs on its own Apache process, doing short database queries. It becomes worth considering when a request has to wait on something slow or remote: several external APIs at once (`curl_multi` is enough), or email and report generation (a queue with a separate worker process).
 

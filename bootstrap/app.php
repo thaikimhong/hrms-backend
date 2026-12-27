@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Autoloader;
+use App\Core\Cors;
 use App\Core\Database\Database;
 use App\Core\Env;
 use App\Core\ErrorHandler;
@@ -25,4 +26,4 @@ date_default_timezone_set($config['timezone']);
 $router = new Router();
 (require BASE_PATH . '/routes/api.php')($router, new Repositories(new Database($config['database'])), loginLimit: $config['login_limit']);
 
-return $router;
+return [$router, new Cors($config['cors_allowed_origins'])];
