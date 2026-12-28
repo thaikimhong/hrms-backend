@@ -2,7 +2,7 @@
 
 /**
  * Test runner without dependencies.
- * Run: docker compose exec web php /var/www/html/human-resource-management-system/tests/run.php
+ * Run: docker compose exec web php /var/www/html/hrms-backend/tests/run.php
  */
 
 declare(strict_types=1);

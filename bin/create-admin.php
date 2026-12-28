@@ -3,7 +3,7 @@
 /**
  * Creates the first ADMIN, asking for every value. There are no defaults.
  * Run in a terminal:
- *   docker compose exec -u www-data web php /var/www/html/human-resource-management-system/bin/create-admin.php
+ *   docker compose exec -u www-data web php /var/www/html/hrms-backend/bin/create-admin.php
  */
 
 declare(strict_types=1);

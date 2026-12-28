@@ -6,7 +6,7 @@ declare(strict_types=1);
 // codes and input. Apache serves the development database, so requests to it must
 // write nothing. A test that writes starts its own server on the test database.
 
-const BASE_URL = 'http://localhost/human-resource-management-system/public';
+const BASE_URL = 'http://localhost/hrms-backend/public';
 
 /**
  * @param list<string> $headers

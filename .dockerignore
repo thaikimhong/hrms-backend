@@ -1,0 +1,4 @@
+.env
+.claude
+storage/logs/*
+tests
