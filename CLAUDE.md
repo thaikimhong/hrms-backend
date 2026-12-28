@@ -13,14 +13,14 @@ Backend-only HRMS REST API in raw PHP 8.3, ExpressJS/NestJS-inspired. The owner 
 
 ## Commands
 
-Run `docker compose` commands from the project folder; `APP` is `/var/www/html/human-resource-management-system`.
+Run `docker compose` commands from the project folder; `APP` is `/var/www/html/hrms-backend`.
 
 - Start / stop / logs: `docker compose up -d --build`, `docker compose down`, `docker compose logs -f web` (app errors: `storage/logs/app.log`)
 - Migrate / status: `docker compose exec -u www-data web php APP/bin/migrate.php [--status]`
 - Tests (~2 min, on `hrms_test`): `docker compose exec web php APP/tests/run.php`
 - Syntax check: `docker compose exec web php -l APP/public/index.php`
 - Seed roles and leave types (`--demo` for sample data), create first ADMIN: `docker compose exec -u www-data web php APP/bin/seed.php` (or `APP/bin/create-admin.php`)
-- Base URL: http://localhost:8090/human-resource-management-system/public (Swagger UI at `/docs.html`)
+- Base URL: http://localhost:8090/hrms-backend/public (Swagger UI at `/docs.html`)
 
 ## Environment constraints
 

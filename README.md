@@ -44,13 +44,13 @@ First copy `.env.example` to `.env` and set `DB_USERNAME`, `DB_PASSWORD` and `DB
 docker compose up -d --build
 
 # 2. Create the tables
-docker compose exec -u www-data web php /var/www/html/human-resource-management-system/bin/migrate.php
+docker compose exec -u www-data web php /var/www/html/hrms-backend/bin/migrate.php
 
 # 3. Create the roles and the default leave types (safe to repeat)
-docker compose exec -u www-data web php /var/www/html/human-resource-management-system/bin/seed.php
+docker compose exec -u www-data web php /var/www/html/hrms-backend/bin/seed.php
 
 # 4. Create the first administrator
-docker compose exec -u www-data web php /var/www/html/human-resource-management-system/bin/create-admin.php
+docker compose exec -u www-data web php /var/www/html/hrms-backend/bin/create-admin.php
 ```
 
 **Step 4** asks for these values. There are no defaults, and there is no way to register an administrator over HTTP.
@@ -68,7 +68,7 @@ A rejected answer is asked again. The command only adds records, and it refuses 
 **Step 5: sign in and verify.** Either use the [API docs page](#api-docs-swagger), or run this in PowerShell (it asks for your email as the user name, so the password stays out of your history):
 
 ```powershell
-$base = "http://localhost:8090/human-resource-management-system/public"
+$base = "http://localhost:8090/hrms-backend/public"
 $c = Get-Credential
 $body = @{ email = $c.UserName; password = $c.GetNetworkCredential().Password } | ConvertTo-Json
 $login = Invoke-RestMethod "$base/api/v1/auth/login" -Method Post -ContentType "application/json" -Body $body
@@ -83,7 +83,7 @@ You are set up when the last command prints your profile with `role : ADMIN`.
 
 `bin/migrate.php` applies the files in `database/migrations/` in order and records them in the `migrations` table.
 
-| Command (after `docker compose exec -u www-data web php /var/www/html/human-resource-management-system/`) | Effect |
+| Command (after `docker compose exec -u www-data web php /var/www/html/hrms-backend/`) | Effect |
 |---|---|
 | `bin/migrate.php` | apply what is pending |
 | `bin/migrate.php --status` | list applied and pending migrations |
@@ -132,7 +132,7 @@ Changing the timezone later changes the offset shown for stored times, not the s
 
 ## API docs (Swagger)
 
-Open http://localhost:8090/human-resource-management-system/public/docs.html
+Open http://localhost:8090/hrms-backend/public/docs.html
 
 1. Open **Sign in**, press **Try it out**, enter your email and password, then **Execute**.
 2. Copy `data.token`, press **Authorize** and paste it.
@@ -147,7 +147,7 @@ Sign in to get a token, then send it with every other request. Tokens last 24 ho
 The examples use Bash (Git Bash on Windows).
 
 ```bash
-BASE=http://localhost:8090/human-resource-management-system/public
+BASE=http://localhost:8090/hrms-backend/public
 
 curl -X POST $BASE/api/v1/auth/login \
   -H "Content-Type: application/json" \
@@ -187,7 +187,7 @@ The headers are on error responses too, so the frontend can read the message of 
 To check what a browser would see:
 
 ```bash
-curl -i -X OPTIONS http://localhost:8090/human-resource-management-system/public/api/v1/users \
+curl -i -X OPTIONS http://localhost:8090/hrms-backend/public/api/v1/users \
   -H "Origin: http://localhost:5173" -H "Access-Control-Request-Method: GET"
 ```
 
@@ -417,7 +417,7 @@ A write that depends on a check (no overlap, last administrator, record still re
 ## Tests
 
 ```bash
-docker compose exec web php /var/www/html/human-resource-management-system/tests/run.php
+docker compose exec web php /var/www/html/hrms-backend/tests/run.php
 ```
 
 The tests use a small built-in runner. They run on a second database, `hrms_test`, which is **emptied** before each test; a database whose name does not end in `_test` is never emptied. It is created together with the volume. The containers must be running, because some tests call Apache, and `hrms` must be migrated. A full run takes about two minutes.

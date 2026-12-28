@@ -7,7 +7,7 @@ services:
       - "127.0.0.1:8090:80"
     volumes:
       # The folder name is part of the URL, see public/.htaccess.
-      - .:/var/www/html/human-resource-management-system
+      - .:/var/www/html/hrms-backend
     environment:
       DB_HOST: hrms-db
       DB_NAME: hrms

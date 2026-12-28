@@ -41,7 +41,7 @@ final class Request
     {
         $path = explode('?', $_SERVER['REQUEST_URI'] ?? '/', 2)[0];
 
-        // Strip the folder the app is served from, e.g. /human-resource-management-system/public
+        // Strip the folder the app is served from, e.g. /hrms-backend/public
         $base = rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? ''), '/');
         if (str_starts_with($path, $base . '/')) {
             $path = substr($path, strlen($base));
